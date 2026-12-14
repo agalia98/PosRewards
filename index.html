@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Dojo Rewards · Prototipo concept</title>
+<title>DJ Rewards · App consumer (concept)</title>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
 <script src="https://cdn.tailwindcss.com"></script>
@@ -11,7 +11,7 @@
   tailwind.config = { theme: { extend: {
     fontFamily: { sans: ['Inter', 'ui-sans-serif', 'system-ui', 'sans-serif'] },
     colors: {
-      /* Palette placeholder ispirata al wordmark Dojo: sostituire con le linee guida ufficiali */
+      /* Palette placeholder: sostituire con quella del brand */
       blue: { 50: '#f3f2ee', 100: '#e7e5de', 200: '#d3d0c5', 300: '#b4b0a2', 400: '#8a8678', 500: '#5e5b50', 600: '#3b3a33', 700: '#1f1f1b', 800: '#161614', 900: '#0d0d0c' },
       indigo: { 50: '#f7fbe3', 100: '#ecf6bd', 200: '#e0f08e', 300: '#cbe85c', 400: '#bfe03a', 500: '#8a8678', 600: '#2a2a24', 700: '#1f1f1b', 800: '#161614', 900: '#0d0d0c' },
     } } } };
@@ -38,6 +38,9 @@
 <div id="root"></div>
 <script type="text/babel">
 const { useState, useEffect, useMemo, useRef, createContext, useContext } = React;
+const MERCHANT_ONLY = false;
+const CONSUMER_ONLY = true;
+const SINGLE = true; // build con una sola app
 
 /* ============================== UTILITIES ============================== */
 const eur = (n) => Number(n).toLocaleString('it-IT', { style: 'currency', currency: 'EUR' });
@@ -253,7 +256,7 @@ const Device = ({ label, children }) => (
   </div>
 );
 
-/* ============================== APP MERCHANT (Dojo Business / AppPosD) ============================== */
+/* ============================== APP MERCHANT (DJ Business / AppPosD) ============================== */
 function MerchantApp() {
   const { S, A } = useApp();
   const [tab, setTab] = useState('dash');
@@ -264,18 +267,18 @@ function MerchantApp() {
   useEffect(() => { if (S.flags.posRequest) setTab('pos'); }, [S.flags.posRequest]);
   const tabs = [['dash', 'Dashboard', 'home'], ['shop', 'Vetrina', 'store'], ['camp', 'Campagne', 'megaphone'], ['pos', 'SmartPosD', 'card']];
   return (
-    <Device label="Vista 1 · Dojo Business / AppPosD (Merchant)">
+    <Device label="Vista 1 · DJ Business / AppPosD (Merchant)">
       {S.banner && (
         <div key={S.banner.id} className="absolute top-8 left-2 right-2 z-[60] rounded-2xl bg-slate-900 text-white shadow-2xl p-3 flex gap-3 anim-toast">
           <div className="w-9 h-9 rounded-xl bg-rose-500 flex items-center justify-center shrink-0"><Icon n="bell" s={18} /></div>
-          <div className="min-w-0"><div className="text-[10px] uppercase tracking-wider text-slate-400">Dojo Business · ora</div><div className="font-bold text-sm">{S.banner.title}</div><div className="text-xs text-slate-300">{S.banner.text}</div></div>
+          <div className="min-w-0"><div className="text-[10px] uppercase tracking-wider text-slate-400">DJ Business · ora</div><div className="font-bold text-sm">{S.banner.title}</div><div className="text-xs text-slate-300">{S.banner.text}</div></div>
         </div>
       )}
       <div className="bg-gradient-to-br from-[#161614] to-[#34342b] text-white px-4 pt-7 pb-3">
         <div className="flex items-center gap-3">
           <div className="w-9 h-9 rounded-xl bg-white/15 flex items-center justify-center"><Icon n="store" /></div>
           <div className="flex-1 min-w-0">
-            <div className="flex items-center gap-2"><span className="font-black tracking-[0.18em] text-base leading-none">DOJO</span><span className="text-[10px] uppercase tracking-wider text-white/60">Business · AppPosD</span></div>
+            <div className="flex items-center gap-2"><span className="font-black tracking-[0.18em] text-base leading-none">DJ</span><span className="text-[10px] uppercase tracking-wider text-white/60">Business · AppPosD</span></div>
             <div className="font-bold truncate leading-tight text-sm mt-0.5">{S.shop.name}</div>
           </div>
           <Pill tone={S.plan === 'ultra' ? 'amber' : S.plan === 'pro' ? 'indigo' : 'blue'}>{S.plan !== 'base' && <Icon n="sparkles" s={11} />} {P.name.toUpperCase()}</Pill>
@@ -305,7 +308,7 @@ function UpgradeSheet({ onClose }) {
   const rows = (P) => [`${P.quota} campagne/anno`, `Sconto istantaneo fino al −${P.maxPct}%`, P.targeting ? 'Targeting: geo, età, sesso, interessi' : 'Audience entro 3 km, senza filtri', P.analytics ? 'Analytics avanzati' : 'Statistiche base', P.boost ? 'Boost: in evidenza nel feed + push di zona' : 'Posizionamento standard nel feed'];
   return (
     <Sheet onClose={onClose}>
-      <div className="flex items-center gap-2 mb-1"><Icon n="sparkles" c="text-amber-500" /><h3 className="font-bold text-lg text-slate-900">Scegli il tuo piano Dojo Rewards</h3></div>
+      <div className="flex items-center gap-2 mb-1"><Icon n="sparkles" c="text-amber-500" /><h3 className="font-bold text-lg text-slate-900">Scegli il tuo piano DJ Rewards</h3></div>
       <p className="text-sm text-slate-500 mb-4">Più campagne e più banda di comunicazione: la visibilità cresce con il piano.</p>
       {PLAN_ORDER.map((k) => {
         const P = PLANS[k]; const cur = S.plan === k;
@@ -673,6 +676,7 @@ function TablesPanel({ onBurn }) {
         {open > 0 && <Pill tone="red">{open} da servire</Pill>}
       </div>
       {rows.length === 0 && <div className="text-sm text-slate-400">Nessuna prenotazione. Quando un cliente prenota dall’app DRW, la notifica arriva qui in tempo reale.</div>}
+      {MERCHANT_ONLY && (rows.length === 0 || rows[rows.length - 1].status === 'redeemed') && <button onClick={() => A.journeyBook()} className="mt-2 w-full py-2 rounded-lg border border-dashed border-slate-300 text-xs font-semibold text-slate-600">Simula una prenotazione cliente</button>}
       {[...rows].reverse().map((r) => (
         <div key={r.id} className="rounded-lg border border-slate-200 p-2.5 mb-2 last:mb-0 anim-pop">
           <div className="flex items-start justify-between gap-2">
@@ -692,7 +696,7 @@ function TablesPanel({ onBurn }) {
   );
 }
 
-/* ---------- SmartPosD: terminale con app Dojo Rewards integrata ---------- */
+/* ---------- SmartPosD: terminale con app DJ Rewards integrata ---------- */
 function PosD() {
   const { S, A } = useApp();
   const [mode, setMode] = useState('home'); // home | onboard | redeem | confirm | processing | receipt
@@ -735,10 +739,10 @@ function PosD() {
 
   return (
     <div className="p-4">
-      <div className="text-center text-[11px] uppercase tracking-wider text-slate-500 mb-2">SmartPosD · app Dojo Rewards integrata</div>
+      <div className="text-center text-[11px] uppercase tracking-wider text-slate-500 mb-2">SmartPosD · app DJ Rewards integrata</div>
       <div className="rounded-[28px] bg-gradient-to-b from-slate-700 to-slate-900 p-3 shadow-xl">
         <div className="rounded-2xl bg-slate-100 min-h-[500px] flex flex-col overflow-hidden">
-          <div className="bg-[#161614] text-white px-3 py-2 flex items-center justify-between text-xs"><span className="font-black tracking-[0.14em]">DOJO <span className="font-semibold tracking-normal text-blue-200">SmartPosD</span></span><span className="text-blue-200">{S.shop.name.slice(0, 22)}</span><span className="flex items-center gap-1 text-emerald-300"><span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />Online</span></div>
+          <div className="bg-[#161614] text-white px-3 py-2 flex items-center justify-between text-xs"><span className="font-black tracking-[0.14em]">DJ <span className="font-semibold tracking-normal text-blue-200">SmartPosD</span></span><span className="text-blue-200">{S.shop.name.slice(0, 22)}</span><span className="flex items-center gap-1 text-emerald-300"><span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />Online</span></div>
           <div className="flex-1 p-3 flex flex-col">
             {mode === 'home' && (
               <div className="flex-1 flex flex-col gap-3">
@@ -760,11 +764,11 @@ function PosD() {
             )}
             {mode === 'onboard' && (
               <div className="flex-1 flex flex-col items-center text-center">
-                <div className="font-bold text-slate-900">Scansiona per iscriverti a Dojo Rewards</div>
+                <div className="font-bold text-slate-900">Scansiona per iscriverti a DJ Rewards</div>
                 <div className="text-xs text-slate-500 mb-3">Ottieni sconti istantanei nei locali della tua città</div>
                 <QR value={'DRW-ONBOARD-MARIO'} size={190} />
                 <div className="text-[11px] text-slate-400 mt-2">rewards.demo/join/trattoria-da-mario</div>
-                <button onClick={() => { A.openOnboarding(); }} className="mt-4 w-full py-2.5 rounded-xl bg-indigo-600 text-white text-sm font-bold flex items-center justify-center gap-2"><Icon n="phone" s={16} />Simula scansione dal telefono di Giulia</button>
+                <button onClick={() => { if (MERCHANT_ONLY) A.register('Apple Pay', true); else A.openOnboarding(); }} className="mt-4 w-full py-2.5 rounded-xl bg-indigo-600 text-white text-sm font-bold flex items-center justify-center gap-2"><Icon n="phone" s={16} />Simula l’iscrizione di un cliente</button>
                 <button onClick={reset} className="mt-2 text-sm text-slate-500">Indietro</button>
               </div>
             )}
@@ -882,10 +886,10 @@ function ConsumerApp() {
 
   const tabs = [['home', 'Esplora', 'home'], ['wallet', 'Wallet', 'wallet'], ['profile', 'Profilo', 'user']];
   return (
-    <Device label="Vista 2 · Dojo Rewards (Consumer)">
+    <Device label="Vista 2 · DJ Rewards (Consumer)">
       <div className="bg-gradient-to-br from-[#161614] to-[#34342b] text-white px-4 pt-7 pb-4">
         <div className="flex items-center justify-between">
-          <div><div className="flex items-center gap-2"><span className="font-black tracking-[0.18em] text-base leading-none">DOJO</span><span className="text-[11px] uppercase tracking-wider text-white/70">Rewards</span></div><div className="text-lg font-extrabold leading-tight">{U.registered ? `Ciao ${U.name}!` : 'Benvenuta in DRW'}</div></div>
+          <div><div className="flex items-center gap-2"><span className="font-black tracking-[0.18em] text-base leading-none">DJ</span><span className="text-[11px] uppercase tracking-wider text-white/70">Rewards</span></div><div className="text-lg font-extrabold leading-tight">{U.registered ? `Ciao ${U.name}!` : 'Benvenuta in DRW'}</div></div>
           <div className="flex items-center gap-2">{U.registered && <div className="bg-white/20 rounded-full px-3 py-1 text-sm font-bold flex items-center gap-1"><Icon n="tag" s={14} />−{eur(U.saved)}</div>}<div className="w-9 h-9 rounded-full bg-white/25 flex items-center justify-center font-bold">G</div></div>
         </div>
         <div className="mt-2 text-xs text-white/85 flex items-center gap-1"><Icon n="pin" s={12} />Parma · Centro storico</div>
@@ -1016,6 +1020,7 @@ function ConsumerApp() {
               <div className="font-mono text-indigo-700 font-bold mt-2 tracking-wider">{r.code}</div>
               <div className="text-xs text-slate-500 mt-1">Carta: {r.cardLabel}</div>
               {r.status === 'active' ? <><div className="text-sm font-bold text-emerald-700 mt-3">Sconto Istantaneo Attivo</div><div className="text-xs text-slate-500 mt-1">Mostra questo QR a fine pasto: lo sconto verrà applicato direttamente al conto.</div></> : <div className="text-sm font-bold text-emerald-700 mt-3">Sconto Applicato al Conto: −{eur(r.benefit)} · hai pagato {eur(r.amount - r.benefit)}</div>}
+              {CONSUMER_ONLY && r.status === 'active' && <button onClick={() => A.simulateBurn(r.id)} className="mt-3 w-full py-2.5 rounded-xl bg-[#d7f35c] text-[#161614] font-bold">Simula: il ristorante legge il QR</button>}
               <button onClick={() => setQrView(null)} className="mt-4 w-full py-2.5 rounded-xl bg-slate-900 text-white font-semibold">Chiudi</button>
             </div>
           </Sheet>
@@ -1035,13 +1040,13 @@ function OnboardingSheet() {
     <Sheet onClose={() => !busy && A.closeOnboarding()}>
       <div className="text-center">
         <div className="w-14 h-14 mx-auto rounded-2xl bg-gradient-to-br from-[#161614] to-[#34342b] text-white flex items-center justify-center mb-2"><Icon n="zap" s={28} /></div>
-        <h3 className="font-extrabold text-lg text-slate-900">Entra in Dojo Rewards in 1 secondo</h3>
+        <h3 className="font-extrabold text-lg text-slate-900">Entra in DJ Rewards in 1 secondo</h3>
         <p className="text-sm text-slate-500 mb-4">Hai scansionato il QR di <b>{S.shop.name}</b>. Nessun modulo da compilare.</p>
       </div>
       <button disabled={!!busy} onClick={() => go('Apple Pay')} className={btn + ' bg-black text-white'}>{busy === 'Apple Pay' ? 'Verifica in corso…' : <><Icon n="card" s={16} />Continua con Apple Pay</>}</button>
       <button disabled={!!busy} onClick={() => go('Google')} className={btn + ' bg-white border border-slate-300 text-slate-800 mt-2'}>{busy === 'Google' ? 'Verifica in corso…' : <><span className="font-black text-blue-600">G</span>Continua con Google</>}</button>
       <button disabled={!!busy} onClick={() => go('Passkey')} className={btn + ' bg-indigo-600 text-white mt-2'}>{busy === 'Passkey' ? 'Verifica in corso…' : <><Icon n="fingerprint" s={16} />Continua con Passkey</>}</button>
-      <label className="flex gap-2 mt-4 text-xs text-slate-600 items-start"><input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} className="mt-0.5 w-4 h-4 accent-indigo-600" />Acconsento a ricevere offerte e comunicazioni di marketing dai locali aderenti a Dojo Rewards (revocabile in ogni momento).</label>
+      <label className="flex gap-2 mt-4 text-xs text-slate-600 items-start"><input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} className="mt-0.5 w-4 h-4 accent-indigo-600" />Acconsento a ricevere offerte e comunicazioni di marketing dai locali aderenti a DJ Rewards (revocabile in ogni momento).</label>
     </Sheet>
   );
 }
@@ -1191,8 +1196,8 @@ function ExecView() {
   const steps = [
     { t: 'Prenotazione / opt-in', who: 'DRW App', ic: 'user', live: `${res.length} prenotazioni`, d: 'Il cliente prenota il tavolo (coperti, giorno, orario) scegliendo lo sconto istantaneo e la carta salvata. Il ristorante riceve subito la notifica su AppPosD e SmartPosD.', code: '{ "event": "booking.created", "consumer": "usr_9f3a…", "table": { "covers": 2, "slot": "20:30" }, "offer": "c-4k2x", "payment_method": "pm_visa_••4417" }' },
     { t: 'Tokenizzazione & QR', who: 'DRW · Token Service', ic: 'shield', live: `${res.length - redeemed.length} QR “Sconto Istantaneo Attivo”`, d: 'La carta è associata alla prenotazione via network token (nessun PAN in chiaro). DRW genera un QR univoco, firmato e monouso, legato a merchant, offerta e scadenza.', code: '{ "reservation": "res_7Hq2", "token_ref": "tok_net_81c…", "qr": "DRW-XXXX-XXXX", "sig": "ed25519:…", "single_use": true, "merchant": "mid_TDM_PR01" }' },
-    { t: 'Burn QR su SmartPosD', who: 'SmartPosD · Merchant', ic: 'qr', live: `${redeemed.length} QR bruciati`, d: 'A fine pasto il cliente mostra il QR dall’app DRW; il cameriere lo scansiona con l’app Dojo Rewards integrata sullo SmartPosD, che valida firma, merchant, scadenza e budget residuo.', code: '{ "action": "qr.burn", "terminal": "SmartPosD-00417", "qr": "DRW-XXXX-XXXX", "bill": 70.00, "currency": "EUR" }' },
-    { t: 'Sconto istantaneo & CNP', who: 'Dojo · Gateway', ic: 'zap', live: `${redeemed.length} conti scontati`, d: 'Lo sconto è applicato subito al conto; il residuo è addebitato in Card Not Present sul token. Idempotenza sul QR e autorizzazione presso l’issuer.', code: '{ "txn": "CNP-84120", "bill": 70.00, "discount": { "type": "instant", "pct": 10, "value": 7.00 }, "charge": 63.00, "auth": "approved" }' },
+    { t: 'Burn QR su SmartPosD', who: 'SmartPosD · Merchant', ic: 'qr', live: `${redeemed.length} QR bruciati`, d: 'A fine pasto il cliente mostra il QR dall’app DRW; il cameriere lo scansiona con l’app DJ Rewards integrata sullo SmartPosD, che valida firma, merchant, scadenza e budget residuo.', code: '{ "action": "qr.burn", "terminal": "SmartPosD-00417", "qr": "DRW-XXXX-XXXX", "bill": 70.00, "currency": "EUR" }' },
+    { t: 'Sconto istantaneo & CNP', who: 'DJ · Gateway', ic: 'zap', live: `${redeemed.length} conti scontati`, d: 'Lo sconto è applicato subito al conto; il residuo è addebitato in Card Not Present sul token. Idempotenza sul QR e autorizzazione presso l’issuer.', code: '{ "txn": "CNP-84120", "bill": 70.00, "discount": { "type": "instant", "pct": 10, "value": 7.00 }, "charge": 63.00, "auth": "approved" }' },
     { t: 'Ricevuta & dati', who: 'DRW · Ledger', ic: 'receipt', live: `${eur(benefit)} di sconti`, d: 'Ricevuta generata su SmartPosD e in app, budget della campagna decrementato, KPI del merchant aggiornati. D registra canone di piano, +10 bps di MSF e media locale.', code: '{ "receipt": "RCP-33021", "campaign_spent": +7.00, "merchant_kpi": { "txs": +1 }, "acquirer_revenue": ["plan_fee", "msf_uplift_10bps", "local_media"] }' },
   ];
 
@@ -1222,7 +1227,7 @@ function ExecView() {
           <button onClick={() => setPlaying(true)} disabled={playing} className="px-4 py-2 rounded-xl bg-blue-700 text-white text-sm font-bold flex items-center gap-2 disabled:opacity-60"><Icon n="play" s={14} />{playing ? 'In riproduzione…' : 'Riproduci flusso'}</button>
         </div>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3 my-4 text-center text-xs font-semibold">
-          {[['Consumer', 'DRW App', '#a8c926'], ['Dojo Rewards Platform', 'Campagne · Token · Ledger', '#8a8678'], ['Dojo', 'Gateway · SmartPosD · Settlement', '#1f1f1b'], ['Circuiti / Issuer', 'Autorizzazione CNP', '#475569']].map(([a, b, col]) => (
+          {[['Consumer', 'DRW App', '#a8c926'], ['DJ Rewards Platform', 'Campagne · Token · Ledger', '#8a8678'], ['DJ', 'Gateway · SmartPosD · Settlement', '#1f1f1b'], ['Circuiti / Issuer', 'Autorizzazione CNP', '#475569']].map(([a, b, col]) => (
             <div key={a} className="rounded-xl p-3 text-white" style={{ background: col }}><div>{a}</div><div className="text-[10px] font-normal opacity-80">{b}</div></div>
           ))}
         </div>
@@ -1416,7 +1421,7 @@ function JourneyPanel() {
 /* ============================== APP ROOT ============================== */
 function App() {
   const [S, setS] = useState(seedState);
-  const [view, setView] = useState(() => { const h = (location.hash || '').slice(1); return ['merchant', 'consumer', 'split', 'journey', 'exec'].includes(h) ? h : 'split'; });
+  const [view, setView] = useState(() => { if (MERCHANT_ONLY) return 'merchant'; if (CONSUMER_ONLY) return 'consumer'; const h = (location.hash || '').slice(1); return ['merchant', 'consumer', 'split', 'journey', 'exec'].includes(h) ? h : 'split'; });
   const [hint, setHint] = useState(true);
   const Sref = useRef(S); Sref.current = S;
 
@@ -1487,7 +1492,7 @@ function App() {
       if (!raw.trim()) return { ok: false, msg: 'Inserisci o simula la scansione di un codice QR.' };
       if (!(amount > 0)) return { ok: false, msg: 'Inserisci un importo scontrino valido.' };
       const r = cur.reservations.find((x) => normCode(x.code) === normCode(raw));
-      if (!r) return { ok: false, msg: 'QR non riconosciuto da Dojo Rewards.' };
+      if (!r) return { ok: false, msg: 'QR non riconosciuto da DJ Rewards.' };
       if (r.merchantId !== 'mario') return { ok: false, msg: `QR emesso per ${r.merchantName}: non valido presso questo esercente.` };
       if (r.status === 'redeemed') return { ok: false, msg: 'QR già riscattato: ogni codice è monouso.' };
       const c = cur.campaigns.find((x) => x.id === r.campaignId);
@@ -1514,6 +1519,13 @@ function App() {
       say(`SmartPosD: QR bruciato · ${k.label} applicato al conto (${eur(k.amount)} → ${eur(k.charge)}) · CNP ${k.tx} approvata`, 'merchant');
       setTimeout(() => say(`Sconto Applicato al Conto: Giulia ha risparmiato ${eur(k.benefit)} e ha pagato ${eur(k.charge)}. Ricevuta disponibile`, 'consumer'), 350);
     },
+    simulateBurn: (id) => {
+      const r = Sref.current.reservations.find((x) => x.id === id); if (!r) return;
+      const a = r.booking ? (r.booking.covers * 35).toFixed(2) : '50.00';
+      const v = A.validateCode(r.code, a);
+      if (!v.ok) { toast(v.msg, 'system'); return; }
+      A.commitRedeem(v.calc);
+    },
     reset: () => { setS(seedState()); },
   };
 
@@ -1525,9 +1537,9 @@ function App() {
       <div className="min-h-screen">
         <header className="sticky top-0 z-50 bg-gradient-to-r from-[#161614] to-[#34342b] text-white shadow-lg">
           <div className="max-w-[1500px] mx-auto px-4 py-3 flex flex-wrap items-center gap-3">
-            <div className="flex items-center gap-3 mr-2"><span className="font-black tracking-[0.2em] text-2xl leading-none">DOJO</span><div className="border-l border-white/20 pl-3"><div className="font-extrabold leading-tight">Rewards</div><div className="text-[10px] text-white/60 uppercase tracking-wider">Concept demo · non prodotto ufficiale</div></div></div>
-            <nav className="flex gap-1 bg-white/10 rounded-xl p-1 overflow-x-auto noscroll">
-              {navBtn('merchant', 'Merchant · Dojo Business', 'store')}
+            <div className="flex items-center gap-3 mr-2"><span className="font-black tracking-[0.2em] text-2xl leading-none">DJ</span><div className="border-l border-white/20 pl-3"><div className="font-extrabold leading-tight">{MERCHANT_ONLY ? 'Business' : 'Rewards'}</div><div className="text-[10px] text-white/60 uppercase tracking-wider">Concept demo</div></div></div>
+            <nav className={'flex gap-1 bg-white/10 rounded-xl p-1 overflow-x-auto noscroll ' + (SINGLE ? 'hidden' : '')}>
+              {navBtn('merchant', 'Merchant · DJ Business', 'store')}
               {navBtn('consumer', 'Consumer · DRW', 'phone')}
               {navBtn('split', 'Affiancate', 'columns')}
               {navBtn('journey', 'Percorso al ristorante', 'play')}
@@ -1538,7 +1550,7 @@ function App() {
         </header>
         <Toasts />
         <main className="max-w-[1500px] mx-auto px-4 py-5">
-          {hint && view !== 'exec' && (
+          {!SINGLE && hint && view !== 'exec' && (
             <div className="mb-5 rounded-2xl bg-white border border-indigo-200 p-4 shadow-sm flex gap-3">
               <Icon n="sparkles" c="text-indigo-600 shrink-0 mt-0.5" />
               <div className="text-sm text-slate-700 flex-1"><b>Percorso demo consigliato:</b> apri <i>Percorso al ristorante</i> e premi i 4 passi (prenotazione → arrivo e cena → QR in app → burn su SmartPosD) oppure fai tu stesso: 1) Giulia si registra dal QR · 2) prenota un tavolo da Da Mario scegliendo il −10% · 3) la notifica arriva su AppPosD e SmartPosD · 4) a fine pasto brucia il QR sul terminale · 5) prova i piani Base/Pro/Ultra dalla Dashboard · 6) chiudi con la vista Executive e la sensibilità.</div>
@@ -1553,7 +1565,7 @@ function App() {
                   {(view === 'merchant' || view === 'split' || view === 'journey') && <MerchantApp />}
                   {(view === 'consumer' || view === 'split' || view === 'journey') && <ConsumerApp />}
                 </div>
-                <EventLog />
+                {!SINGLE && <EventLog />}
               </div>
             </>
           )}
