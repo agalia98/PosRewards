@@ -1,0 +1,1569 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Dojo Rewards · Prototipo concept</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+  tailwind.config = { theme: { extend: {
+    fontFamily: { sans: ['Inter', 'ui-sans-serif', 'system-ui', 'sans-serif'] },
+    colors: {
+      /* Palette placeholder ispirata al wordmark Dojo: sostituire con le linee guida ufficiali */
+      blue: { 50: '#f3f2ee', 100: '#e7e5de', 200: '#d3d0c5', 300: '#b4b0a2', 400: '#8a8678', 500: '#5e5b50', 600: '#3b3a33', 700: '#1f1f1b', 800: '#161614', 900: '#0d0d0c' },
+      indigo: { 50: '#f7fbe3', 100: '#ecf6bd', 200: '#e0f08e', 300: '#cbe85c', 400: '#bfe03a', 500: '#8a8678', 600: '#2a2a24', 700: '#1f1f1b', 800: '#161614', 900: '#0d0d0c' },
+    } } } };
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.5/babel.min.js"></script>
+<style>
+  html, body { font-family: 'Inter', system-ui, sans-serif; background: #f1efe8; }
+  @keyframes slideUp { from { transform: translateY(40px); opacity: 0 } to { transform: translateY(0); opacity: 1 } }
+  @keyframes fadeIn { from { opacity: 0 } to { opacity: 1 } }
+  @keyframes pop { 0% { transform: scale(.85); opacity: 0 } 100% { transform: scale(1); opacity: 1 } }
+  @keyframes toastIn { from { transform: translateX(30px); opacity: 0 } to { transform: translateX(0); opacity: 1 } }
+  .anim-up { animation: slideUp .25s ease-out }
+  .anim-fade { animation: fadeIn .25s ease-out }
+  .anim-pop { animation: pop .3s ease-out }
+  .anim-toast { animation: toastIn .3s ease-out }
+  .noscroll::-webkit-scrollbar { display: none }
+  .noscroll { scrollbar-width: none }
+  input[type=range] { width: 100%; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const { useState, useEffect, useMemo, useRef, createContext, useContext } = React;
+
+/* ============================== UTILITIES ============================== */
+const eur = (n) => Number(n).toLocaleString('it-IT', { style: 'currency', currency: 'EUR' });
+const eur0 = (n) => Number(n).toLocaleString('it-IT', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 });
+const num = (n) => Math.round(n).toLocaleString('it-IT');
+const r2 = (n) => Math.round(n * 100) / 100;
+const uid = () => Math.random().toString(36).slice(2, 8);
+const nowT = () => new Date().toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+const addDays = (d) => { const x = new Date(); x.setDate(x.getDate() + d); return x.toISOString().slice(0, 10); };
+const fmtDate = (s) => new Date(s).toLocaleDateString('it-IT', { day: '2-digit', month: 'short', year: 'numeric' });
+const genCode = () => {
+  const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const p = () => Array.from({ length: 4 }, () => A[Math.floor(Math.random() * A.length)]).join('');
+  return 'DRW-' + p() + '-' + p();
+};
+const normCode = (s) => s.toUpperCase().replace(/[^A-Z0-9]/g, '');
+
+/* ============================== ICONS (stile Lucide, inline) ============================== */
+const ICONS = {
+  home: 'M3 11l9-8 9 8M5 10v10h14V10M10 20v-6h4v6',
+  store: 'M3 9l2-5h14l2 5M3 9a3 3 0 0 0 6 0a3 3 0 0 0 6 0a3 3 0 0 0 6 0M5 12v8h14v-8',
+  megaphone: 'M3 10v4h3l8 4V6L6 10H3z M17 9a4 4 0 0 1 0 6',
+  card: 'M2 6h20v12H2z M2 10h20 M6 15h4',
+  qr: 'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h3v3h-3z M20 14v3 M14 20h3 M20 20h1',
+  user: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1',
+  users: 'M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6z M3 20v-1a5 5 0 0 1 5-5h2a5 5 0 0 1 5 5v1 M17 11a3 3 0 0 0 0-6 M21 20v-1a4 4 0 0 0-3-4',
+  wallet: 'M3 7h16a2 2 0 0 1 2 2v10H5a2 2 0 0 1-2-2V7z M3 7l12-3v3 M16 14h2',
+  map: 'M9 4L3 6v14l6-2 6 2 6-2V4l-6 2-6-2z M9 4v14 M15 6v14',
+  list: 'M8 6h13 M8 12h13 M8 18h13 M3 6h.01 M3 12h.01 M3 18h.01',
+  check: 'M4 12l5 5L20 6',
+  lock: 'M5 11h14v10H5z M8 11V7a4 4 0 0 1 8 0v4',
+  unlock: 'M5 11h14v10H5z M8 11V7a4 4 0 0 1 7-2',
+  sparkles: 'M12 3l2 5 5 2-5 2-2 5-2-5-5-2 5-2z M19 15l1 2 2 1-2 1-1 2-1-2-2-1 2-1z',
+  arrow: 'M5 12h14 M13 6l6 6-6 6',
+  back: 'M19 12H5 M11 6l-6 6 6 6',
+  x: 'M6 6l12 12 M18 6L6 18',
+  plus: 'M12 5v14 M5 12h14',
+  trash: 'M4 7h16 M9 7V4h6v3 M6 7l1 13h10l1-13',
+  bell: 'M6 16v-5a6 6 0 0 1 12 0v5l2 2H4z M10 21h4',
+  gift: 'M3 8h18v4H3z M5 12v9h14v-9 M12 8v13 M12 8C9 8 8 3 11 3c2 0 1 5 1 5 0 0-1-5 1-5 3 0 1 5-1 5z',
+  percent: 'M19 5L5 19 M7 4a3 3 0 1 0 0 6 3 3 0 0 0 0-6z M17 14a3 3 0 1 0 0 6 3 3 0 0 0 0-6z',
+  tag: 'M3 12V3h9l9 9-9 9z M7.5 7.5h.01',
+  chart: 'M4 20V4 M4 20h16 M8 16v-5 M12 16V8 M16 16v-8',
+  zap: 'M13 2L4 14h7l-1 8 9-12h-7z',
+  shield: 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z M9 12l2 2 4-4',
+  clock: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z M12 7v5l3 2',
+  pin: 'M12 21s7-6 7-12a7 7 0 1 0-14 0c0 6 7 12 7 12z M12 7a2 2 0 1 0 0 4 2 2 0 0 0 0-4z',
+  columns: 'M3 4h18v16H3z M12 4v16',
+  phone: 'M7 2h10v20H7z M11 18h2',
+  layers: 'M12 3l9 5-9 5-9-5z M3 13l9 5 9-5',
+  rotate: 'M3 12a9 9 0 0 1 15-6l3 3 M21 4v5h-5 M21 12a9 9 0 0 1-15 6l-3-3 M3 20v-5h5',
+  star: 'M12 3l3 6 6 1-4.5 4.5L18 21l-6-3-6 3 1.5-6.5L3 10l6-1z',
+  receipt: 'M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2z M9 8h6 M9 12h6',
+  play: 'M6 4l14 8-14 8z',
+  building: 'M4 21V4h10v17 M14 9h6v12 M8 8h2 M8 12h2 M8 16h2 M17 13h.01 M17 17h.01 M3 21h18',
+  euro: 'M18 6a7 7 0 1 0 0 12 M4 10h10 M4 14h10',
+  fingerprint: 'M12 11a2 2 0 0 0-2 2c0 3 0 5-1 7 M12 7a6 6 0 0 0-6 6c0 2 0 4-1 6 M12 3a10 10 0 0 0-10 10 M16 13c0 3 0 5 1 7 M18 9a7 7 0 0 1 1 4c0 2 0 4 1 6',
+  eye: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z',
+  info: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z M12 11v5 M12 8h.01',
+};
+const Icon = ({ n, s = 18, c = '', stroke = 2 }) => (
+  <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={stroke} strokeLinecap="round" strokeLinejoin="round" className={c}>
+    <path d={ICONS[n] || ICONS.info} />
+  </svg>
+);
+
+/* ============================== QR (pseudo-QR deterministico) ============================== */
+function hash32(str) { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0) || 1; }
+function QR({ value, size = 160 }) {
+  const N = 25;
+  const cells = useMemo(() => {
+    let s = hash32(value);
+    const rnd = () => { s ^= s << 13; s ^= s >>> 17; s ^= s << 5; return ((s >>> 0) % 1000) / 1000; };
+    const out = [];
+    const inFinder = (x, y) => (x < 8 && y < 8) || (x > N - 9 && y < 8) || (x < 8 && y > N - 9);
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      if (inFinder(x, y)) continue;
+      if (rnd() > 0.52) out.push([x, y]);
+    }
+    return out;
+  }, [value]);
+  const finder = (ox, oy) => (
+    <g key={ox + '-' + oy}>
+      <rect x={ox} y={oy} width="7" height="7" fill="#0f172a" />
+      <rect x={ox + 1} y={oy + 1} width="5" height="5" fill="#fff" />
+      <rect x={ox + 2} y={oy + 2} width="3" height="3" fill="#0f172a" />
+    </g>
+  );
+  return (
+    <svg width={size} height={size} viewBox={`-1 -1 ${N + 2} ${N + 2}`} shapeRendering="crispEdges" className="bg-white rounded-lg">
+      <rect x="-1" y="-1" width={N + 2} height={N + 2} fill="#fff" />
+      {finder(0, 0)}{finder(N - 7, 0)}{finder(0, N - 7)}
+      {cells.map(([x, y]) => <rect key={x + '_' + y} x={x} y={y} width="1" height="1" fill="#0f172a" />)}
+    </svg>
+  );
+}
+
+/* ============================== DATI & SEED ============================== */
+const COVERS = [
+  { a: '#f59e0b', b: '#dc2626', e: '🍝', name: 'Piatto signature' },
+  { a: '#475569', b: '#4338ca', e: '🕯️', name: 'Sala interna' },
+  { a: '#e11d48', b: '#7e22ce', e: '🍷', name: 'Cantina' },
+  { a: '#a8c926', b: '#0f766e', e: '🌿', name: 'Dehors estivo' },
+];
+const INTERESTS = ['Food', 'Shopping', 'Benessere', 'Viaggi', 'Sport'];
+const CATS = ['Food', 'Shopping', 'Benessere'];
+const PLANS = {
+  base: { key: 'base', name: 'Base', price: 9, quota: 12, maxPct: 10, targeting: false, boost: false, analytics: false, maxBudget: 100, reachCap: 600, band: 1, bandLabel: 'Standard' },
+  pro: { key: 'pro', name: 'Pro', price: 29, quota: 24, maxPct: 15, targeting: true, boost: false, analytics: true, maxBudget: 500, reachCap: 3000, band: 3, bandLabel: 'Ampia' },
+  ultra: { key: 'ultra', name: 'Ultra', price: 59, quota: 36, maxPct: 20, targeting: true, boost: true, analytics: true, maxBudget: 2000, reachCap: null, band: 8, bandLabel: 'Massima' },
+};
+const PLAN_ORDER = ['base', 'pro', 'ultra'];
+
+const OTHERS = [
+  { id: 'napule', bookable: true, name: 'Pizzeria Napulè', cat: 'Food', sub: 'Pizzeria', address: 'Strada della Repubblica 44, Parma', dist: 0.8, rating: 4.5, hours: ['Tutti i giorni 18:30–23:30'], desc: 'Pizza napoletana a lunga lievitazione e fritti della tradizione.', cover: { a: '#ef4444', b: '#f97316', e: '🍕' }, map: { x: 120, y: 120 },
+    offers: [{ id: 'o-napule', type: 'sconto', pct: 8, title: '−8% sul conto: pizza e bevande', freeValue: 0 }] },
+  { id: 'zanetti', name: 'Gelateria Zanetti', cat: 'Food', sub: 'Gelateria artigianale', address: 'Borgo del Correggio 7, Parma', dist: 1.1, rating: 4.8, hours: ['Mar–Dom 12:00–23:00'], desc: 'Gelato artigianale con latte delle nostre colline e pistacchio di Bronte.', cover: { a: '#ec4899', b: '#f59e0b', e: '🍨' }, map: { x: 255, y: 140 },
+    offers: [{ id: 'o-zanetti', type: 'omaggio', pct: 0, freeText: 'Coppetta omaggio', title: 'Coppetta omaggio ogni 15 € di spesa', freeValue: 3.5 }] },
+  { id: 'elisa', name: 'Boutique Elisa', cat: 'Shopping', sub: 'Abbigliamento donna', address: 'Strada Farini 61, Parma', dist: 0.6, rating: 4.6, hours: ['Lun–Sab 10:00–19:30'], desc: 'Selezione di capi italiani e accessori di piccoli atelier emiliani.', cover: { a: '#8a8678', b: '#ec4899', e: '👗' }, map: { x: 175, y: 70 },
+    offers: [{ id: 'o-elisa', type: 'saldi', pct: 20, title: 'Saldi in anteprima −20% collezione FW', freeValue: 0 }] },
+  { id: 'ducale', name: 'Fitness Club Ducale', cat: 'Benessere', sub: 'Palestra e spa', address: 'Viale Piacenza 9, Parma', dist: 2.3, rating: 4.4, hours: ['Lun–Ven 06:30–22:30', 'Sab–Dom 09:00–19:00'], desc: 'Sala pesi, corsi, piscina e area benessere nel cuore della città.', cover: { a: '#a8c926', b: '#4f46e5', e: '🏊' }, map: { x: 60, y: 175 },
+    offers: [{ id: 'o-ducale', type: 'sconto', pct: 12, title: '−12% sul primo abbonamento', freeValue: 0 }] },
+  { id: 'pavone', name: 'Libreria Il Pavone', cat: 'Shopping', sub: 'Libreria indipendente', address: 'Via Cavour 25, Parma', dist: 0.9, rating: 4.9, hours: ['Lun–Sab 09:30–19:30'], desc: 'Libri, cartoleria di pregio e un angolo caffè per le tue letture.', cover: { a: '#14b8a6', b: '#8a8678', e: '📚' }, map: { x: 290, y: 60 },
+    offers: [{ id: 'o-pavone', type: 'sconto', pct: 5, title: '−5% su tutti i libri', freeValue: 0 }] },
+];
+
+const seedShop = () => ({
+  name: 'Trattoria Da Mario', cat: 'Food', sub: 'Trattoria tipica', tagline: 'Cucina parmigiana dal 1987',
+  desc: 'Tortelli d’erbetta fatti a mano, anolini in brodo e culatello di Zibello. Una cucina di famiglia nel cuore di Parma, con ingredienti dei produttori del territorio.',
+  hours: ['Lun–Ven 12:00–14:30 · 19:00–23:00', 'Sab–Dom 12:00–15:00 · 19:00–23:30'],
+  address: 'Via Farini 12, 43121 Parma PR', phone: '0521 234 567', cover: 0, gallery: [1, 2],
+  menu: [
+    { n: 'Tortelli d’erbetta al burro', p: 12 }, { n: 'Anolini in brodo', p: 13 },
+    { n: 'Tagliere di culatello e Parmigiano 24 mesi', p: 16 }, { n: 'Tagliata di manzo', p: 18 },
+    { n: 'Torta fritta con salumi', p: 11 }, { n: 'Sbrisolona con zabaione', p: 6 },
+  ],
+});
+const seedCampaign = () => ({
+  id: 'c-' + uid(), type: 'sconto', pct: 10, freeText: '', freeValue: 0, title: '−10% sul conto',
+  target: { radius: 3, ageMin: 18, ageMax: 65, sex: 'all', interests: [] }, budget: 100, spent: 0,
+  expires: addDays(30), status: 'active', redemptions: 0, boost: false, created: Date.now(),
+});
+const seedState = () => ({
+  plan: 'base',
+  shop: seedShop(),
+  campaigns: [seedCampaign()],
+  reservations: [],
+  user: { name: 'Giulia', surname: 'Rinaldi', age: 32, sex: 'F', city: 'Parma', registered: false, method: '', consent: true, cards: [], balance: 0, saved: 0 },
+  kpi: { engaged: 128, txs: 342, cashback: 1284.5, revenue: 0 },
+  events: [{ id: 'e0', t: nowT(), text: 'Demo avviata · Trattoria Da Mario (Piano Base) e Giulia (non ancora registrata)', who: 'system' }],
+  toasts: [],
+  banner: null,
+  flags: { onboardingOpen: false, qrRequest: null, posRequest: null },
+});
+
+/* ============================== LOGICA CONDIVISA ============================== */
+const campaignLive = (c) => c.status === 'active' && c.spent < c.budget && new Date(c.expires + 'T23:59:59') >= new Date();
+const matchesGiulia = (c, user, dist) => {
+  const t = c.target;
+  return t.radius >= dist && user.age >= t.ageMin && user.age <= t.ageMax &&
+    (t.sex === 'all' || t.sex === user.sex) && (t.interests.length === 0 || t.interests.includes('Food'));
+};
+const genTitle = (type, pct, freeText) =>
+  type === 'sconto' ? `−${pct}% sul conto` : type === 'saldi' ? `Saldi in anteprima −${pct}%` : (freeText ? freeText + ' omaggio' : 'Omaggio');
+const TYPE_LABEL = { sconto: 'Sconto istantaneo', saldi: 'Saldi in anteprima', omaggio: 'Omaggio' };
+const TYPE_ICON = { sconto: 'percent', saldi: 'tag', omaggio: 'gift' };
+
+function getMerchants(S) {
+  const sh = S.shop;
+  const mario = {
+    id: 'mario', name: sh.name, cat: sh.cat, sub: sh.sub, address: sh.address, dist: 1.4, rating: 4.7, hours: sh.hours, desc: sh.desc,
+    tagline: sh.tagline, phone: sh.phone, cover: COVERS[sh.cover], gallery: sh.gallery.map((i) => COVERS[i]), menu: sh.menu, map: { x: 210, y: 105 }, isMario: true, bookable: true,
+    offers: S.campaigns.filter((c) => campaignLive(c) && (!PLANS[S.plan].targeting || matchesGiulia(c, S.user, 1.4))).map((c) => ({
+      id: c.id, campaignId: c.id, type: c.type, pct: c.pct, freeText: c.freeText, freeValue: c.freeValue, title: c.title, boost: c.boost && PLANS[S.plan].boost, expires: c.expires,
+    })),
+  };
+  return [mario, ...OTHERS.map((o) => ({ ...o, tagline: o.sub }))];
+}
+
+/* ============================== CONTEXT / STORE ============================== */
+const Ctx = createContext(null);
+const useApp = () => useContext(Ctx);
+
+/* ============================== UI PRIMITIVI ============================== */
+const CoverArt = ({ c, className = '', children, emoji = true }) => (
+  <div className={'relative overflow-hidden ' + className} style={{ background: `linear-gradient(135deg, ${c.a}, ${c.b})` }}>
+    {emoji && <div className="absolute inset-0 flex items-center justify-center text-6xl opacity-40 select-none">{c.e}</div>}
+    {children}
+  </div>
+);
+const Sheet = ({ onClose, children, center = false }) => (
+  <div className={'absolute inset-0 z-40 bg-slate-900/60 flex anim-fade ' + (center ? 'items-center p-4' : 'items-end')} onClick={onClose}>
+    <div onClick={(e) => e.stopPropagation()} className={'bg-white w-full max-h-[92%] overflow-auto noscroll p-5 anim-up ' + (center ? 'rounded-2xl' : 'rounded-t-3xl')}>{children}</div>
+  </div>
+);
+const Pill = ({ children, tone = 'slate', className = '' }) => {
+  const t = { slate: 'bg-slate-100 text-slate-700', blue: 'bg-blue-100 text-blue-800', green: 'bg-emerald-100 text-emerald-800', amber: 'bg-amber-100 text-amber-800', indigo: 'bg-indigo-100 text-indigo-800', red: 'bg-rose-100 text-rose-700', dark: 'bg-slate-900 text-white' }[tone];
+  return <span className={'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold ' + t + ' ' + className}>{children}</span>;
+};
+const Field = ({ label, children, hint }) => (
+  <label className="block mb-3"><span className="block text-xs font-semibold text-slate-600 mb-1">{label}</span>{children}{hint && <span className="block text-[11px] text-slate-400 mt-1">{hint}</span>}</label>
+);
+const inputCls = 'w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500';
+
+/* ============================== DEVICE FRAME ============================== */
+const Device = ({ label, children }) => (
+  <div className="w-full max-w-[400px] mx-auto">
+    <div className="text-center text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-2">{label}</div>
+    <div className="relative h-[780px] rounded-[40px] border-[10px] border-slate-900 bg-white shadow-2xl overflow-hidden flex flex-col">
+      <div className="absolute top-0 left-1/2 -translate-x-1/2 w-24 h-5 bg-slate-900 rounded-b-2xl z-50" />
+      {children}
+    </div>
+  </div>
+);
+
+/* ============================== APP MERCHANT (Dojo Business / AppPosD) ============================== */
+function MerchantApp() {
+  const { S, A } = useApp();
+  const [tab, setTab] = useState('dash');
+  const [upgrade, setUpgrade] = useState(false);
+  const [wizard, setWizard] = useState(false);
+  const P = PLANS[S.plan];
+  const tables = S.reservations.filter((r) => r.merchantId === 'mario' && r.booking && r.status === 'active').length;
+  useEffect(() => { if (S.flags.posRequest) setTab('pos'); }, [S.flags.posRequest]);
+  const tabs = [['dash', 'Dashboard', 'home'], ['shop', 'Vetrina', 'store'], ['camp', 'Campagne', 'megaphone'], ['pos', 'SmartPosD', 'card']];
+  return (
+    <Device label="Vista 1 · Dojo Business / AppPosD (Merchant)">
+      {S.banner && (
+        <div key={S.banner.id} className="absolute top-8 left-2 right-2 z-[60] rounded-2xl bg-slate-900 text-white shadow-2xl p-3 flex gap-3 anim-toast">
+          <div className="w-9 h-9 rounded-xl bg-rose-500 flex items-center justify-center shrink-0"><Icon n="bell" s={18} /></div>
+          <div className="min-w-0"><div className="text-[10px] uppercase tracking-wider text-slate-400">Dojo Business · ora</div><div className="font-bold text-sm">{S.banner.title}</div><div className="text-xs text-slate-300">{S.banner.text}</div></div>
+        </div>
+      )}
+      <div className="bg-gradient-to-br from-[#161614] to-[#34342b] text-white px-4 pt-7 pb-3">
+        <div className="flex items-center gap-3">
+          <div className="w-9 h-9 rounded-xl bg-white/15 flex items-center justify-center"><Icon n="store" /></div>
+          <div className="flex-1 min-w-0">
+            <div className="flex items-center gap-2"><span className="font-black tracking-[0.18em] text-base leading-none">DOJO</span><span className="text-[10px] uppercase tracking-wider text-white/60">Business · AppPosD</span></div>
+            <div className="font-bold truncate leading-tight text-sm mt-0.5">{S.shop.name}</div>
+          </div>
+          <Pill tone={S.plan === 'ultra' ? 'amber' : S.plan === 'pro' ? 'indigo' : 'blue'}>{S.plan !== 'base' && <Icon n="sparkles" s={11} />} {P.name.toUpperCase()}</Pill>
+        </div>
+      </div>
+      <div className="flex-1 overflow-y-auto noscroll bg-slate-50">
+        {tab === 'dash' && <Dashboard openUpgrade={() => setUpgrade(true)} goCamp={() => setTab('camp')} />}
+        {tab === 'shop' && <ShopCMS />}
+        {tab === 'camp' && <Campaigns openUpgrade={() => setUpgrade(true)} openWizard={() => setWizard(true)} />}
+        {tab === 'pos' && <PosD />}
+      </div>
+      <div className="grid grid-cols-4 border-t border-slate-200 bg-white">
+        {tabs.map(([k, l, ic]) => (
+          <button key={k} onClick={() => setTab(k)} className={'relative py-2.5 flex flex-col items-center gap-0.5 text-[10px] font-semibold ' + (tab === k ? 'text-blue-700' : 'text-slate-400')}>
+            <Icon n={ic} s={20} />{l}{k === 'pos' && tables > 0 && <span className="absolute top-1.5 right-[22%] bg-rose-500 text-white rounded-full text-[9px] w-4 h-4 flex items-center justify-center">{tables}</span>}
+          </button>
+        ))}
+      </div>
+      {wizard && <CampaignWizard onClose={() => setWizard(false)} openUpgrade={() => setUpgrade(true)} />}
+      {upgrade && <UpgradeSheet onClose={() => setUpgrade(false)} />}
+    </Device>
+  );
+}
+
+function UpgradeSheet({ onClose }) {
+  const { S, A } = useApp();
+  const rows = (P) => [`${P.quota} campagne/anno`, `Sconto istantaneo fino al −${P.maxPct}%`, P.targeting ? 'Targeting: geo, età, sesso, interessi' : 'Audience entro 3 km, senza filtri', P.analytics ? 'Analytics avanzati' : 'Statistiche base', P.boost ? 'Boost: in evidenza nel feed + push di zona' : 'Posizionamento standard nel feed'];
+  return (
+    <Sheet onClose={onClose}>
+      <div className="flex items-center gap-2 mb-1"><Icon n="sparkles" c="text-amber-500" /><h3 className="font-bold text-lg text-slate-900">Scegli il tuo piano Dojo Rewards</h3></div>
+      <p className="text-sm text-slate-500 mb-4">Più campagne e più banda di comunicazione: la visibilità cresce con il piano.</p>
+      {PLAN_ORDER.map((k) => {
+        const P = PLANS[k]; const cur = S.plan === k;
+        return (
+          <div key={k} className={'rounded-2xl border-2 p-3 mb-3 ' + (cur ? 'border-blue-600 bg-blue-50' : 'border-slate-200')}>
+            <div className="flex items-baseline justify-between"><div className="font-extrabold text-slate-900 text-lg">{P.name}</div><div className="text-lg font-extrabold text-slate-900">{eur0(P.price)}<span className="text-xs font-medium text-slate-500">/mese</span></div></div>
+            <div className="text-[11px] font-semibold text-indigo-700 mb-2">Banda di comunicazione {P.bandLabel} · ×{P.band}</div>
+            <ul className="space-y-1 mb-3">{rows(P).map((f) => <li key={f} className="flex gap-2 text-xs text-slate-700"><Icon n="check" c="text-emerald-600 shrink-0" s={14} />{f}</li>)}</ul>
+            {cur ? <div className="w-full py-2 rounded-xl bg-blue-600 text-white text-center text-sm font-bold">Piano attuale</div>
+              : <button onClick={() => { A.setPlan(k); onClose(); }} className="w-full py-2 rounded-xl bg-slate-900 text-white text-sm font-bold">{PLAN_ORDER.indexOf(k) > PLAN_ORDER.indexOf(S.plan) ? 'Passa a ' : 'Torna a '}{P.name}</button>}
+          </div>
+        );
+      })}
+      <div className="text-[11px] text-slate-400 mb-2">Canone addebitato sul contratto di acquiring.</div>
+      <button onClick={onClose} className="w-full py-2 text-sm text-slate-500">Chiudi</button>
+    </Sheet>
+  );
+}
+
+/* ---------- Dashboard ---------- */
+function Dashboard({ openUpgrade, goCamp }) {
+  const { S, A } = useApp();
+  const P = PLANS[S.plan];
+  const used = S.campaigns.length;
+  const live = S.campaigns.filter(campaignLive);
+  const reserved = S.reservations.filter((r) => r.merchantId === 'mario').length;
+  const redeemed = S.reservations.filter((r) => r.merchantId === 'mario' && r.status === 'redeemed');
+  const base = [14, 22, 19, 27, 31, 24, 18];
+  const bars = [...base.slice(0, 6), base[6] + redeemed.length];
+  const max = Math.max(...bars) + 4;
+  const days = ['Gio', 'Ven', 'Sab', 'Dom', 'Lun', 'Mar', 'Oggi'];
+  const avg = redeemed.length ? redeemed.reduce((s, r) => s + r.amount, 0) / redeemed.length : 0;
+  return (
+    <div className="p-4 space-y-4">
+      <div className={'rounded-2xl p-4 text-white shadow ' + (S.plan === 'ultra' ? 'bg-gradient-to-br from-amber-600 to-rose-600' : S.plan === 'pro' ? 'bg-gradient-to-br from-indigo-700 to-blue-600' : 'bg-gradient-to-br from-slate-700 to-slate-900')}>
+        <div className="flex items-center justify-between">
+          <div><div className="text-[11px] uppercase tracking-wider text-white/70">Il tuo piano</div><div className="text-xl font-extrabold">{P.name} · {eur0(P.price)}/mese</div></div>
+          <Icon n={S.plan === 'base' ? 'layers' : 'sparkles'} s={28} c="opacity-80" />
+        </div>
+        <div className="mt-3 flex justify-between text-sm"><span>Campagne usate quest’anno</span><b>{used}/{P.quota}</b></div>
+        <div className="h-2 rounded-full bg-white/20 mt-1 overflow-hidden"><div className="h-full bg-amber-300" style={{ width: Math.min(100, (used / P.quota) * 100) + '%' }} /></div>
+        <div className="mt-2 flex justify-between text-sm"><span>Banda di comunicazione</span><b>{P.bandLabel} · ×{P.band}</b></div>
+        <div className="h-2 rounded-full bg-white/20 mt-1 overflow-hidden"><div className="h-full bg-emerald-300" style={{ width: (P.band / 8) * 100 + '%' }} /></div>
+        <button onClick={openUpgrade} className="mt-3 w-full py-2 rounded-xl text-sm font-bold bg-white/15 hover:bg-white/25">{S.plan === 'ultra' ? 'Gestisci piano' : 'Confronta i piani e passa a quello superiore'}</button>
+      </div>
+
+      <TablesPanel onBurn={(r) => A.requestPos(r.id)} />
+
+      <div className="grid grid-cols-2 gap-3">
+        {[['Clienti ingaggiati', num(S.kpi.engaged), 'users', 'text-blue-700'], ['Transazioni via DRW', num(S.kpi.txs), 'receipt', 'text-indigo-700'], ['Sconti erogati', eur(S.kpi.cashback), 'gift', 'text-emerald-700'], ['Incasso generato (sessione)', eur(S.kpi.revenue), 'euro', 'text-slate-800']].map(([l, v, ic, col]) => (
+          <div key={l} className="bg-white rounded-xl border border-slate-200 p-3">
+            <div className={'flex items-center gap-1.5 text-[11px] font-semibold text-slate-500'}><Icon n={ic} s={14} c={col} />{l}</div>
+            <div className={'text-xl font-extrabold mt-1 ' + col}>{v}</div>
+          </div>
+        ))}
+      </div>
+
+      <div className="bg-white rounded-xl border border-slate-200 p-3">
+        <div className="text-xs font-semibold text-slate-600 mb-2">Sconti istantanei DRW · ultimi 7 giorni</div>
+        <svg viewBox="0 0 280 90" className="w-full">
+          {bars.map((v, i) => {
+            const h = (v / max) * 62;
+            return (<g key={i}>
+              <rect x={i * 40 + 8} y={70 - h} width="24" height={h} rx="4" fill={i === 6 ? '#1f1f1b' : '#d3d0c5'} />
+              <text x={i * 40 + 20} y={66 - h} textAnchor="middle" fontSize="9" fill="#475569" fontWeight="600">{v}</text>
+              <text x={i * 40 + 20} y="84" textAnchor="middle" fontSize="8" fill="#94a3b8">{days[i]}</text>
+            </g>);
+          })}
+        </svg>
+      </div>
+
+      <div className="bg-white rounded-xl border border-slate-200 p-3">
+        <div className="flex items-center justify-between mb-2"><span className="text-xs font-semibold text-slate-600">Campagne attive su DRW</span><button onClick={goCamp} className="text-xs text-blue-700 font-semibold">Gestisci</button></div>
+        {live.length === 0 && <div className="text-sm text-slate-400">Nessuna campagna attiva. Creane una per apparire nel feed di Giulia.</div>}
+        {live.map((c) => (
+          <div key={c.id} className="mb-2 last:mb-0">
+            <div className="flex justify-between text-sm"><span className="font-semibold text-slate-800">{c.title}</span><span className="text-slate-500">{c.redemptions} riscatti</span></div>
+            <div className="h-1.5 rounded-full bg-slate-100 mt-1 overflow-hidden"><div className="h-full bg-blue-600" style={{ width: (c.spent / c.budget) * 100 + '%' }} /></div>
+            <div className="text-[11px] text-slate-400 mt-0.5">Budget {eur(c.spent)} / {eur(c.budget)}</div>
+          </div>
+        ))}
+      </div>
+
+      <div className="bg-white rounded-xl border border-slate-200 p-3 relative overflow-hidden">
+        <div className="text-xs font-semibold text-slate-600 mb-2 flex items-center gap-1"><Icon n="chart" s={14} />Analytics avanzati {P.analytics ? <Pill tone="amber">{P.name.toUpperCase()}</Pill> : <Pill tone="slate"><Icon n="lock" s={10} />PRO</Pill>}</div>
+        <div className={'grid grid-cols-3 gap-2 text-center ' + (P.analytics ? '' : 'blur-[3px] select-none')}>
+          <div><div className="text-lg font-extrabold text-slate-800">{reserved ? Math.round((redeemed.length / reserved) * 100) : 0}%</div><div className="text-[10px] text-slate-500">Conversione prenotazioni</div></div>
+          <div><div className="text-lg font-extrabold text-slate-800">{avg ? eur(avg) : '—'}</div><div className="text-[10px] text-slate-500">Scontrino medio DRW</div></div>
+          <div><div className="text-lg font-extrabold text-slate-800">{redeemed.length ? (redeemed.reduce((s, r) => s + r.amount, 0) / Math.max(0.01, redeemed.reduce((s, r) => s + r.benefit, 0))).toFixed(1).replace('.', ',') + '×' : '—'}</div><div className="text-[10px] text-slate-500">ROI promo</div></div>
+        </div>
+        {!P.analytics && <button onClick={openUpgrade} className="absolute inset-0 flex items-center justify-center text-sm font-bold text-blue-800 bg-white/50"><Icon n="lock" s={16} c="mr-1" />Sblocca con Pro</button>}
+      </div>
+    </div>
+  );
+}
+
+/* ---------- Gestione vetrina (CMS) ---------- */
+function ShopCMS() {
+  const { S, A } = useApp();
+  const sh = S.shop;
+  const set = (p) => A.updateShop(p);
+  const [mName, setMName] = useState(''); const [mPrice, setMPrice] = useState('');
+  return (
+    <div className="p-4">
+      <div className="flex items-center justify-between mb-3">
+        <h2 className="font-bold text-slate-900">Vetrina DRW</h2>
+        <Pill tone="green"><span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />Sincronizzata in tempo reale</Pill>
+      </div>
+      <CoverArt c={COVERS[sh.cover]} className="h-28 rounded-xl mb-3">
+        <div className="absolute bottom-2 left-3 text-white font-bold drop-shadow">{sh.name}</div>
+      </CoverArt>
+      <Field label="Foto copertina">
+        <div className="grid grid-cols-4 gap-2">
+          {COVERS.map((c, i) => (
+            <button key={i} onClick={() => set({ cover: i })} className={'h-12 rounded-lg ring-2 ' + (sh.cover === i ? 'ring-blue-600' : 'ring-transparent')} style={{ background: `linear-gradient(135deg, ${c.a}, ${c.b})` }}>
+              <span className="text-lg">{c.e}</span>
+            </button>
+          ))}
+        </div>
+      </Field>
+      <Field label="Foto interni (galleria)" hint="Tocca per aggiungere o togliere dalla galleria visibile ai clienti.">
+        <div className="grid grid-cols-4 gap-2">
+          {COVERS.map((c, i) => {
+            const on = sh.gallery.includes(i);
+            return (
+              <button key={i} onClick={() => set({ gallery: on ? sh.gallery.filter((x) => x !== i) : [...sh.gallery, i] })} className={'h-12 rounded-lg relative ring-2 ' + (on ? 'ring-emerald-500' : 'ring-transparent opacity-50')} style={{ background: `linear-gradient(135deg, ${c.a}, ${c.b})` }}>
+                <span className="text-lg">{c.e}</span>{on && <span className="absolute -top-1 -right-1 bg-emerald-500 text-white rounded-full w-4 h-4 flex items-center justify-center"><Icon n="check" s={10} stroke={3} /></span>}
+              </button>
+            );
+          })}
+        </div>
+      </Field>
+      <Field label="Nome del locale"><input className={inputCls} value={sh.name} onChange={(e) => set({ name: e.target.value })} /></Field>
+      <div className="grid grid-cols-2 gap-3">
+        <Field label="Categoria"><select className={inputCls} value={sh.cat} onChange={(e) => set({ cat: e.target.value })}>{CATS.map((c) => <option key={c}>{c}</option>)}</select></Field>
+        <Field label="Telefono"><input className={inputCls} value={sh.phone} onChange={(e) => set({ phone: e.target.value })} /></Field>
+      </div>
+      <Field label="Slogan"><input className={inputCls} value={sh.tagline} onChange={(e) => set({ tagline: e.target.value })} /></Field>
+      <Field label="Descrizione"><textarea rows={4} className={inputCls} value={sh.desc} onChange={(e) => set({ desc: e.target.value })} /></Field>
+      <Field label="Indirizzo (mappa)"><input className={inputCls} value={sh.address} onChange={(e) => set({ address: e.target.value })} /></Field>
+      <Field label="Orari di apertura">
+        {sh.hours.map((h, i) => (
+          <div key={i} className="flex gap-2 mb-2">
+            <input className={inputCls} value={h} onChange={(e) => set({ hours: sh.hours.map((x, j) => (j === i ? e.target.value : x)) })} />
+            <button onClick={() => set({ hours: sh.hours.filter((_, j) => j !== i) })} className="px-2 text-slate-400 hover:text-rose-600"><Icon n="trash" s={16} /></button>
+          </div>
+        ))}
+        <button onClick={() => set({ hours: [...sh.hours, 'Nuova fascia oraria'] })} className="text-xs font-semibold text-blue-700 flex items-center gap-1"><Icon n="plus" s={14} />Aggiungi fascia</button>
+      </Field>
+      <Field label="Menu / Listino">
+        {sh.menu.map((m, i) => (
+          <div key={i} className="flex gap-2 mb-2">
+            <input className={inputCls} value={m.n} onChange={(e) => set({ menu: sh.menu.map((x, j) => (j === i ? { ...x, n: e.target.value } : x)) })} />
+            <input className={inputCls + ' !w-20'} type="number" value={m.p} onChange={(e) => set({ menu: sh.menu.map((x, j) => (j === i ? { ...x, p: parseFloat(e.target.value) || 0 } : x)) })} />
+            <button onClick={() => set({ menu: sh.menu.filter((_, j) => j !== i) })} className="px-1 text-slate-400 hover:text-rose-600"><Icon n="trash" s={16} /></button>
+          </div>
+        ))}
+        <div className="flex gap-2 mt-2">
+          <input className={inputCls} placeholder="Nuovo piatto / servizio" value={mName} onChange={(e) => setMName(e.target.value)} />
+          <input className={inputCls + ' !w-20'} type="number" placeholder="€" value={mPrice} onChange={(e) => setMPrice(e.target.value)} />
+          <button onClick={() => { if (!mName.trim()) return; set({ menu: [...sh.menu, { n: mName.trim(), p: parseFloat(mPrice) || 0 }] }); setMName(''); setMPrice(''); }} className="px-3 rounded-lg bg-blue-700 text-white"><Icon n="plus" s={16} /></button>
+        </div>
+      </Field>
+      <div className="rounded-lg bg-blue-50 text-blue-900 text-xs p-3 flex gap-2"><Icon n="eye" s={16} c="shrink-0" />Ogni modifica è già visibile nella Vista 2 (App Consumer): apri la scheda del locale e verifica.</div>
+    </div>
+  );
+}
+
+/* ---------- Campagne ---------- */
+function Campaigns({ openUpgrade, openWizard }) {
+  const { S, A } = useApp();
+  const P = PLANS[S.plan];
+  const blocked = S.campaigns.length >= P.quota;
+  const stLabel = (c) => c.status === 'closed' ? ['Terminata', 'slate'] : c.status === 'paused' ? ['In pausa', 'amber'] : c.spent >= c.budget ? ['Budget esaurito', 'red'] : new Date(c.expires + 'T23:59:59') < new Date() ? ['Scaduta', 'red'] : ['Attiva', 'green'];
+  return (
+    <div className="p-4">
+      <div className="flex items-center justify-between mb-3">
+        <h2 className="font-bold text-slate-900">Campagne</h2>
+        <button onClick={() => (blocked ? openUpgrade() : openWizard())} className="flex items-center gap-1 px-3 py-2 rounded-lg bg-blue-700 text-white text-sm font-semibold">{blocked ? <Icon n="lock" s={14} /> : <Icon n="plus" s={14} />}Nuova campagna</button>
+      </div>
+      <div className={'rounded-xl border p-3 text-xs mb-3 ' + (blocked ? 'bg-amber-50 border-amber-200 text-amber-900' : 'bg-white border-slate-200 text-slate-600')}>
+        <div className="flex justify-between font-semibold"><span>Piano {P.name} · campagne annuali</span><span>{S.campaigns.length}/{P.quota}</span></div>
+        <div className="h-1.5 rounded-full bg-slate-100 mt-1 overflow-hidden"><div className="h-full bg-blue-600" style={{ width: Math.min(100, (S.campaigns.length / P.quota) * 100) + '%' }} /></div>
+        <div className="mt-1.5">Banda di comunicazione: <b>{P.bandLabel} (×{P.band})</b>{blocked && ' · Quota esaurita: passa al piano superiore per continuare.'}</div>
+      </div>
+      {S.campaigns.length === 0 && <div className="text-sm text-slate-400 text-center py-10">Nessuna campagna.</div>}
+      {[...S.campaigns].reverse().map((c) => {
+        const [lab, tone] = stLabel(c);
+        return (
+          <div key={c.id} className="bg-white rounded-xl border border-slate-200 p-3 mb-3 anim-fade">
+            <div className="flex items-start gap-2">
+              <div className="w-9 h-9 rounded-lg bg-blue-50 text-blue-700 flex items-center justify-center"><Icon n={TYPE_ICON[c.type]} s={18} /></div>
+              <div className="flex-1 min-w-0"><div className="font-semibold text-slate-900 leading-tight">{c.title}</div><div className="text-[11px] text-slate-500">{TYPE_LABEL[c.type]} · scade {fmtDate(c.expires)}</div></div>
+              <Pill tone={tone}>{lab}</Pill>
+            </div>
+            <div className="grid grid-cols-3 gap-2 mt-3 text-center">
+              <div><div className="font-bold text-slate-800">{c.redemptions}</div><div className="text-[10px] text-slate-500">Riscatti</div></div>
+              <div><div className="font-bold text-slate-800">{eur(c.spent)}</div><div className="text-[10px] text-slate-500">Speso</div></div>
+              <div><div className="font-bold text-slate-800">{eur(c.budget)}</div><div className="text-[10px] text-slate-500">Budget</div></div>
+            </div>
+            <div className="h-1.5 rounded-full bg-slate-100 mt-2 overflow-hidden"><div className="h-full bg-blue-600" style={{ width: Math.min(100, (c.spent / c.budget) * 100) + '%' }} /></div>
+            <div className="text-[11px] text-slate-500 mt-2">Target: entro {c.target.radius} km · {c.target.ageMin}-{c.target.ageMax} anni · {c.target.sex === 'all' ? 'tutti' : c.target.sex === 'F' ? 'donne' : 'uomini'}{c.target.interests.length ? ' · ' + c.target.interests.join(', ') : ''}{c.boost ? ' · 🚀 Boost' : ''}</div>
+            {c.status !== 'closed' && (
+              <div className="flex gap-2 mt-3">
+                <button onClick={() => A.setCampaignStatus(c.id, c.status === 'paused' ? 'active' : 'paused')} className="flex-1 py-1.5 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700">{c.status === 'paused' ? 'Riattiva' : 'Metti in pausa'}</button>
+                <button onClick={() => A.setCampaignStatus(c.id, 'closed')} className="flex-1 py-1.5 rounded-lg border border-rose-200 text-xs font-semibold text-rose-700">Termina</button>
+              </div>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/* ---------- Wizard campagna ---------- */
+function CampaignWizard({ onClose, openUpgrade }) {
+  const { S, A } = useApp();
+  const P = PLANS[S.plan];
+  const pro = P.targeting;
+  const [step, setStep] = useState(0);
+  const [type, setType] = useState('sconto');
+  const [pct, setPct] = useState(10);
+  const [freeText, setFreeText] = useState('Dessert della casa');
+  const [freeValue, setFreeValue] = useState(6);
+  const [title, setTitle] = useState('');
+  const [radius, setRadius] = useState(pro ? 5 : 3);
+  const [ageMin, setAgeMin] = useState(18); const [ageMax, setAgeMax] = useState(65);
+  const [sex, setSex] = useState('all'); const [interests, setInterests] = useState([]);
+  const [budget, setBudget] = useState(Math.min(P.maxBudget, 200));
+  const [expires, setExpires] = useState(addDays(30));
+  const [boost, setBoost] = useState(P.boost);
+  const [err, setErr] = useState('');
+  const autoTitle = genTitle(type, pct, freeText);
+  const finalTitle = title.trim() || autoTitle;
+  const T = pro ? { radius, ageMin, ageMax, sex, interests } : { radius: 3, ageMin: 18, ageMax: 65, sex: 'all', interests: [] };
+  const reach = useMemo(() => {
+    const f = Math.min(1, Math.pow(T.radius / 15, 0.7)) * ((T.ageMax - T.ageMin) / 47) * (T.sex === 'all' ? 1 : 0.5) * (T.interests.length ? 0.15 + 0.17 * T.interests.length : 1);
+    let n = 9000 * f; if (P.reachCap) n = Math.min(n, P.reachCap);
+    return Math.max(50, Math.round(n / 10) * 10);
+  }, [T.radius, T.ageMin, T.ageMax, T.sex, T.interests.length, S.plan]);
+  const giuliaIn = matchesGiulia({ target: T }, S.user, 1.4);
+  const maxDays = P.key === 'base' ? 30 : P.key === 'pro' ? 90 : 365;
+  const maxExpire = addDays(maxDays);
+  const lockedTarget = !pro;
+  const next = () => {
+    setErr('');
+    if (step === 0) { if (type === 'omaggio' && !freeText.trim()) return setErr('Indica quale omaggio offri.'); if (type === 'omaggio' && !(freeValue > 0)) return setErr('Indica il valore dell’omaggio.'); }
+    if (step === 1 && pro && ageMin > ageMax) return setErr('La fascia d’età non è valida.');
+    if (step === 2) { if (!expires || new Date(expires) < new Date(addDays(0))) return setErr('Scegli una data di scadenza futura.'); if (expires > maxExpire) return setErr(`Nel piano ${P.name} la durata massima è ${maxDays} giorni.`); }
+    setStep(step + 1);
+  };
+  const publish = () => {
+    A.publishCampaign({ id: 'c-' + uid(), type, pct: type === 'omaggio' ? 0 : pct, freeText: type === 'omaggio' ? freeText : '', freeValue: type === 'omaggio' ? Number(freeValue) : 0, title: finalTitle, target: T, budget, spent: 0, expires, status: 'active', redemptions: 0, boost: P.boost && boost, created: Date.now() });
+    onClose();
+  };
+  const steps = ['Offerta', 'Target', 'Budget', 'Pubblica'];
+  const Lock = () => (
+    <button onClick={openUpgrade} className="text-[11px] font-bold text-amber-700 bg-amber-100 rounded-full px-2 py-0.5 inline-flex items-center gap-1"><Icon n="lock" s={10} />Pro</button>
+  );
+  return (
+    <div className="absolute inset-0 z-40 bg-slate-50 flex flex-col anim-fade">
+      <div className="bg-gradient-to-br from-[#161614] to-[#34342b] text-white px-4 pt-7 pb-3">
+        <div className="flex items-center justify-between"><div className="font-bold">Nuova campagna</div><button onClick={onClose}><Icon n="x" /></button></div>
+        <div className="flex gap-1 mt-3">{steps.map((s, i) => <div key={s} className="flex-1"><div className={'h-1 rounded-full ' + (i <= step ? 'bg-amber-400' : 'bg-white/20')} /><div className={'text-[10px] mt-1 ' + (i === step ? 'text-white font-bold' : 'text-blue-200')}>{s}</div></div>)}</div>
+      </div>
+      <div className="flex-1 overflow-y-auto noscroll p-4">
+        {step === 0 && (
+          <div>
+            <div className="text-sm font-bold text-slate-800 mb-2">Che tipo di offerta vuoi lanciare?</div>
+            {[['sconto', 'Sconto istantaneo %', 'Lo sconto viene applicato direttamente al conto, al momento del pagamento.', 'percent'], ['omaggio', 'Omaggio', 'Un prodotto in regalo, es. dessert o caffè.', 'gift'], ['saldi', 'Saldi in anteprima', 'Sconto immediato riservato agli utenti DRW prima dei saldi.', 'tag']].map(([k, l, d, ic]) => (
+              <button key={k} onClick={() => setType(k)} className={'w-full text-left p-3 rounded-xl border-2 mb-2 flex gap-3 ' + (type === k ? 'border-blue-600 bg-blue-50' : 'border-slate-200 bg-white')}>
+                <div className="w-10 h-10 rounded-lg bg-white border border-slate-200 flex items-center justify-center text-blue-700"><Icon n={ic} /></div>
+                <div><div className="font-semibold text-slate-900 text-sm">{l}</div><div className="text-xs text-slate-500">{d}</div></div>
+              </button>
+            ))}
+            {type !== 'omaggio' ? (
+              <Field label="Sconto istantaneo sul conto">
+                <div className="flex gap-2 items-center">{[5, 10, 15, 20].map((p) => (
+                  <button key={p} disabled={p > P.maxPct} onClick={() => setPct(p)} className={'flex-1 py-2 rounded-lg text-sm font-bold border ' + (pct === p ? 'bg-blue-700 text-white border-blue-700' : 'bg-white border-slate-300 text-slate-700') + (p > P.maxPct ? ' opacity-40' : '')}>{p}%{p > P.maxPct && ' 🔒'}</button>))}</div>
+                {P.maxPct < 20 && <div className="mt-1"><Lock /> <span className="text-[11px] text-slate-400">Sconto massimo del piano {P.name}: {P.maxPct}%</span></div>}
+              </Field>
+            ) : (
+              <div className="grid grid-cols-3 gap-2">
+                <div className="col-span-2"><Field label="Omaggio"><input className={inputCls} value={freeText} onChange={(e) => setFreeText(e.target.value)} /></Field></div>
+                <Field label="Valore €"><input type="number" className={inputCls} value={freeValue} onChange={(e) => setFreeValue(parseFloat(e.target.value) || 0)} /></Field>
+              </div>
+            )}
+            <Field label="Titolo offerta (opzionale)"><input className={inputCls} placeholder={autoTitle} value={title} onChange={(e) => setTitle(e.target.value)} /></Field>
+          </div>
+        )}
+        {step === 1 && (
+          <div>
+            <div className="flex items-center justify-between mb-2"><div className="text-sm font-bold text-slate-800">A chi vuoi parlare?</div>{lockedTarget && <Lock />}</div>
+            {lockedTarget && <div className="rounded-xl bg-amber-50 border border-amber-200 p-3 text-xs text-amber-900 mb-3">Nel Piano Base la campagna raggiunge gli utenti DRW entro 3 km, senza filtri. <button onClick={openUpgrade} className="font-bold underline">Sblocca il targeting avanzato</button>.</div>}
+            <div className={lockedTarget ? 'opacity-45 pointer-events-none select-none' : ''}>
+              <Field label={`Raggio geolocalizzato: entro ${lockedTarget ? 3 : radius} km`}><input type="range" min="1" max="15" value={lockedTarget ? 3 : radius} onChange={(e) => setRadius(+e.target.value)} className="accent-blue-700" /></Field>
+              <div className="grid grid-cols-2 gap-3">
+                <Field label="Età minima"><select className={inputCls} value={ageMin} onChange={(e) => setAgeMin(+e.target.value)}>{[18, 25, 30, 35, 45, 55].map((a) => <option key={a}>{a}</option>)}</select></Field>
+                <Field label="Età massima"><select className={inputCls} value={ageMax} onChange={(e) => setAgeMax(+e.target.value)}>{[25, 30, 35, 45, 55, 65].map((a) => <option key={a}>{a}</option>)}</select></Field>
+              </div>
+              <Field label="Sesso"><div className="flex gap-2">{[['all', 'Tutti'], ['F', 'Donne'], ['M', 'Uomini']].map(([k, l]) => <button key={k} onClick={() => setSex(k)} className={'flex-1 py-2 rounded-lg text-sm font-semibold border ' + (sex === k ? 'bg-blue-700 text-white border-blue-700' : 'bg-white border-slate-300 text-slate-700')}>{l}</button>)}</div></Field>
+              <Field label="Interessi (nessuno = tutti)"><div className="flex flex-wrap gap-2">{INTERESTS.map((i) => { const on = interests.includes(i); return <button key={i} onClick={() => setInterests(on ? interests.filter((x) => x !== i) : [...interests, i])} className={'px-3 py-1.5 rounded-full text-xs font-semibold border ' + (on ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white border-slate-300 text-slate-700')}>{i}</button>; })}</div></Field>
+            </div>
+            <div className="rounded-xl bg-white border border-slate-200 p-3 mt-2">
+              <div className="text-[11px] font-semibold text-slate-500">Audience stimata</div>
+              <div className="text-2xl font-extrabold text-slate-900">~{num(reach)} <span className="text-sm font-medium text-slate-500">utenti DRW</span></div>
+              <div className={'text-xs mt-1 font-semibold ' + (giuliaIn ? 'text-emerald-700' : 'text-rose-600')}>Giulia (demo, 32 anni, F, Food, a 1,4 km) {giuliaIn ? 'rientra nel target ✓' : 'NON rientra nel target ✗ — non vedrà la promo'}</div>
+            </div>
+          </div>
+        )}
+        {step === 2 && (
+          <div>
+            <div className="text-sm font-bold text-slate-800 mb-2">Budget e durata</div>
+            <Field label={`Budget sconti massimo: ${eur0(budget)}`} hint={`Piano ${P.name}: budget sconti fino a ${eur0(P.maxBudget)}, durata fino a ${maxDays} giorni.`}>
+              <input type="range" min="20" max={P.maxBudget} step={P.maxBudget > 100 ? 20 : 10} value={budget} onChange={(e) => setBudget(+e.target.value)} className="accent-blue-700" />
+            </Field>
+            {S.plan !== 'ultra' && <div className="mb-3"><Lock /> <span className="text-[11px] text-slate-400">Piano superiore: più budget, più durata, più banda</span></div>}
+            <Field label="Data di scadenza"><input type="date" className={inputCls} min={addDays(0)} max={maxExpire} value={expires} onChange={(e) => setExpires(e.target.value)} /></Field>
+            <div className={'rounded-xl border p-3 flex items-center gap-3 ' + (P.boost ? 'bg-white border-slate-200' : 'bg-slate-100 border-slate-200 opacity-60')}>
+              <Icon n="zap" c="text-amber-500" />
+              <div className="flex-1"><div className="text-sm font-semibold text-slate-800">Budget boost</div><div className="text-[11px] text-slate-500">In evidenza nel feed DRW + push di zona (solo Ultra)</div></div>
+              {P.boost ? <input type="checkbox" checked={boost} onChange={(e) => setBoost(e.target.checked)} className="w-5 h-5 accent-blue-700" /> : <Lock />}
+            </div>
+            <div className="text-xs text-slate-500 mt-3">Con un budget di {eur0(budget)} potrai erogare circa {type === 'omaggio' ? Math.floor(budget / Math.max(1, freeValue)) : Math.floor(budget / (50 * pct / 100))} sconti su un conto medio di 50 €.</div>
+          </div>
+        )}
+        {step === 3 && (
+          <div>
+            <div className="text-sm font-bold text-slate-800 mb-2">Anteprima su DRW</div>
+            <div className="rounded-2xl p-4 text-white bg-gradient-to-br from-[#161614] to-[#34342b] shadow-lg">
+              <div className="flex items-center gap-2 text-xs text-white/80"><Icon n={TYPE_ICON[type]} s={14} />{TYPE_LABEL[type]} {P.boost && boost && <span className="bg-amber-400 text-slate-900 rounded-full px-2 py-0.5 font-bold">In evidenza</span>}</div>
+              <div className="text-xl font-extrabold mt-1">{finalTitle}</div>
+              <div className="text-xs text-white/80 mt-1">{S.shop.name} · valida fino al {fmtDate(expires)}</div>
+            </div>
+            <div className="bg-white rounded-xl border border-slate-200 p-3 mt-3 text-sm text-slate-700 space-y-1">
+              <div className="flex justify-between"><span>Piano</span><b>{P.name}</b></div>
+              <div className="flex justify-between"><span>Banda di comunicazione</span><b>{P.bandLabel} ×{P.band}</b></div>
+              <div className="flex justify-between"><span>Target</span><b>{T.radius} km · {T.ageMin}-{T.ageMax} · {T.sex === 'all' ? 'tutti' : T.sex === 'F' ? 'donne' : 'uomini'}</b></div>
+              <div className="flex justify-between"><span>Budget</span><b>{eur0(budget)}</b></div>
+              <div className="flex justify-between"><span>Audience stimata</span><b>~{num(reach)}</b></div>
+            </div>
+          </div>
+        )}
+        {err && <div className="mt-3 text-sm text-rose-600 font-semibold">{err}</div>}
+      </div>
+      <div className="p-3 border-t border-slate-200 bg-white flex gap-2">
+        {step > 0 && <button onClick={() => setStep(step - 1)} className="px-4 py-3 rounded-xl border border-slate-300 font-semibold text-slate-700">Indietro</button>}
+        {step < 3 ? <button onClick={next} className="flex-1 py-3 rounded-xl bg-blue-700 text-white font-bold flex items-center justify-center gap-2">Avanti<Icon n="arrow" s={16} /></button>
+          : <button onClick={publish} className="flex-1 py-3 rounded-xl bg-gradient-to-r from-[#161614] to-[#34342b] text-white font-bold flex items-center justify-center gap-2"><Icon n="megaphone" s={16} />Pubblica su DRW</button>}
+      </div>
+    </div>
+  );
+}
+
+/* ---------- Prenotazioni tavoli (notifiche live) ---------- */
+function TablesPanel({ onBurn }) {
+  const { S, A } = useApp();
+  const rows = S.reservations.filter((r) => r.merchantId === 'mario' && r.booking);
+  const open = rows.filter((r) => r.status === 'active').length;
+  return (
+    <div className="bg-white rounded-xl border border-slate-200 p-3">
+      <div className="flex items-center justify-between mb-2">
+        <span className="text-xs font-semibold text-slate-600 flex items-center gap-1"><Icon n="bell" s={14} c="text-rose-500" />Prenotazioni tavoli · notifiche live</span>
+        {open > 0 && <Pill tone="red">{open} da servire</Pill>}
+      </div>
+      {rows.length === 0 && <div className="text-sm text-slate-400">Nessuna prenotazione. Quando un cliente prenota dall’app DRW, la notifica arriva qui in tempo reale.</div>}
+      {[...rows].reverse().map((r) => (
+        <div key={r.id} className="rounded-lg border border-slate-200 p-2.5 mb-2 last:mb-0 anim-pop">
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0"><div className="font-bold text-slate-900 text-sm">{r.booking.table} · {S.user.name} R.</div><div className="text-xs text-slate-500">{r.booking.covers} coperti · {r.booking.day} {r.booking.time}</div></div>
+            {r.status === 'redeemed' ? <Pill tone="green">Sconto Applicato al Conto</Pill> : r.booking.seated ? <Pill tone="amber">Al tavolo</Pill> : <Pill tone="blue">Prenotato</Pill>}
+          </div>
+          <div className="mt-1.5 text-[11px] text-emerald-700 font-semibold flex items-center gap-1"><Icon n="percent" s={11} />{r.offerTitle} · Sconto Istantaneo {r.status === 'redeemed' ? `applicato: −${eur(r.benefit)}` : 'Attivo'}</div>
+          {r.status === 'active' && (
+            <div className="flex gap-2 mt-2">
+              {!r.booking.seated && <button onClick={() => A.markSeated(r.id)} className="flex-1 py-1.5 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700">Cliente arrivato</button>}
+              <button onClick={() => onBurn(r)} className="flex-1 py-1.5 rounded-lg bg-blue-700 text-white text-xs font-bold flex items-center justify-center gap-1"><Icon n="qr" s={13} />Brucia QR</button>
+            </div>
+          )}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/* ---------- SmartPosD: terminale con app Dojo Rewards integrata ---------- */
+function PosD() {
+  const { S, A } = useApp();
+  const [mode, setMode] = useState('home'); // home | onboard | redeem | confirm | processing | receipt
+  const [code, setCode] = useState('');
+  const [amount, setAmount] = useState('50,00');
+  const [err, setErr] = useState('');
+  const [calc, setCalc] = useState(null);
+  const [step, setStep] = useState(0);
+  const activeQr = S.reservations.filter((r) => r.status === 'active');
+  const walkIn = activeQr.filter((r) => r.merchantId === 'mario' && !r.booking);
+  const steps = ['Validazione QR e firma', 'Applicazione sconto istantaneo al conto', 'Addebito CNP del residuo (network token)', 'Transazione approvata · ricevuta'];
+
+  useEffect(() => {
+    if (mode !== 'processing') return;
+    let i = 0; setStep(0);
+    const t = setInterval(() => {
+      i++;
+      if (i >= steps.length) { clearInterval(t); A.commitRedeem(calc); setMode('receipt'); }
+      else setStep(i);
+    }, 750);
+    return () => clearInterval(t);
+  }, [mode]);
+
+  const verifyWith = (c, a) => {
+    const r = A.validateCode(c, a);
+    if (!r.ok) { setErr(r.msg); setMode('redeem'); return; }
+    setErr(''); setCalc(r.calc); setMode('confirm');
+  };
+  const burn = (r) => {
+    const a = r.booking ? (r.booking.covers * 35).toFixed(2).replace('.', ',') : '50,00';
+    setCode(r.code); setAmount(a); verifyWith(r.code, a);
+  };
+  useEffect(() => {
+    const q = S.flags.posRequest; if (!q) return;
+    const r = S.reservations.find((x) => x.id === q.resId);
+    if (r) burn(r);
+    A.clearPosRequest();
+  }, [S.flags.posRequest]);
+  const reset = () => { setMode('home'); setCode(''); setErr(''); setCalc(null); setAmount('50,00'); };
+
+  return (
+    <div className="p-4">
+      <div className="text-center text-[11px] uppercase tracking-wider text-slate-500 mb-2">SmartPosD · app Dojo Rewards integrata</div>
+      <div className="rounded-[28px] bg-gradient-to-b from-slate-700 to-slate-900 p-3 shadow-xl">
+        <div className="rounded-2xl bg-slate-100 min-h-[500px] flex flex-col overflow-hidden">
+          <div className="bg-[#161614] text-white px-3 py-2 flex items-center justify-between text-xs"><span className="font-black tracking-[0.14em]">DOJO <span className="font-semibold tracking-normal text-blue-200">SmartPosD</span></span><span className="text-blue-200">{S.shop.name.slice(0, 22)}</span><span className="flex items-center gap-1 text-emerald-300"><span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />Online</span></div>
+          <div className="flex-1 p-3 flex flex-col">
+            {mode === 'home' && (
+              <div className="flex-1 flex flex-col gap-3">
+                <TablesPanel onBurn={burn} />
+                {walkIn.length > 0 && (
+                  <div className="bg-white rounded-xl border border-slate-200 p-3">
+                    <div className="text-xs font-semibold text-slate-600 mb-2">QR sconto attivi (senza tavolo)</div>
+                    {walkIn.map((r) => (
+                      <div key={r.id} className="flex items-center gap-2 mb-1.5 last:mb-0">
+                        <div className="flex-1 min-w-0"><div className="text-sm font-semibold text-slate-900 truncate">{r.offerTitle}</div><div className="font-mono text-[11px] text-indigo-700">{r.code}</div></div>
+                        <button onClick={() => burn(r)} className="px-3 py-1.5 rounded-lg bg-blue-700 text-white text-xs font-bold">Brucia QR</button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+                <button onClick={() => setMode('onboard')} className="rounded-xl bg-white border border-slate-300 p-3 flex items-center gap-3 text-left shadow-sm hover:border-blue-500"><div className="w-10 h-10 rounded-lg bg-indigo-100 text-indigo-700 flex items-center justify-center"><Icon n="qr" s={22} /></div><div><div className="font-bold text-slate-900 text-sm">Mostra QR Onboarding</div><div className="text-xs text-slate-500">Il cliente si iscrive a DRW in 1 click</div></div></button>
+                <button onClick={() => setMode('redeem')} className="rounded-xl bg-white border border-slate-300 p-3 flex items-center gap-3 text-left shadow-sm hover:border-blue-500"><div className="w-10 h-10 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center"><Icon n="percent" s={22} /></div><div><div className="font-bold text-slate-900 text-sm">Scansiona / Brucia QR sconto</div><div className="text-xs text-slate-500">Applica lo sconto istantaneo al conto</div></div></button>
+              </div>
+            )}
+            {mode === 'onboard' && (
+              <div className="flex-1 flex flex-col items-center text-center">
+                <div className="font-bold text-slate-900">Scansiona per iscriverti a Dojo Rewards</div>
+                <div className="text-xs text-slate-500 mb-3">Ottieni sconti istantanei nei locali della tua città</div>
+                <QR value={'DRW-ONBOARD-MARIO'} size={190} />
+                <div className="text-[11px] text-slate-400 mt-2">rewards.demo/join/trattoria-da-mario</div>
+                <button onClick={() => { A.openOnboarding(); }} className="mt-4 w-full py-2.5 rounded-xl bg-indigo-600 text-white text-sm font-bold flex items-center justify-center gap-2"><Icon n="phone" s={16} />Simula scansione dal telefono di Giulia</button>
+                <button onClick={reset} className="mt-2 text-sm text-slate-500">Indietro</button>
+              </div>
+            )}
+            {mode === 'redeem' && (
+              <div className="flex-1 flex flex-col">
+                <div className="font-bold text-slate-900 mb-2">Brucia QR sconto istantaneo</div>
+                <Field label="Codice QR cliente"><input className={inputCls + ' font-mono tracking-wider'} placeholder="DRW-XXXX-XXXX" value={code} onChange={(e) => { setCode(e.target.value); setErr(''); }} /></Field>
+                <div className="mb-3">
+                  <div className="text-[11px] text-slate-500 mb-1 flex items-center gap-1"><Icon n="qr" s={12} />Simula scansione dal telefono del cliente:</div>
+                  {activeQr.length === 0 && <div className="text-xs text-slate-400 italic">Nessun QR attivo. Fai prenotare un tavolo o un’offerta a Giulia nella Vista 2.</div>}
+                  <div className="flex flex-wrap gap-2">{activeQr.map((r) => <button key={r.id} onClick={() => { setCode(r.code); setErr(''); }} className="text-[11px] font-mono bg-white border border-slate-300 rounded-lg px-2 py-1 hover:border-blue-500">{r.code}<span className="block font-sans text-[10px] text-slate-400 text-left">{r.merchantName}</span></button>)}</div>
+                </div>
+                <Field label="Importo del conto (€)"><input className={inputCls + ' text-lg font-bold'} inputMode="decimal" value={amount} onChange={(e) => { setAmount(e.target.value); setErr(''); }} /></Field>
+                <div className="flex gap-2 mb-3">{['20,00', '50,00', '80,00'].map((a) => <button key={a} onClick={() => setAmount(a)} className="flex-1 py-1.5 rounded-lg bg-white border border-slate-300 text-sm font-semibold text-slate-700">€ {a}</button>)}</div>
+                {err && <div className="rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs p-2 mb-2 font-semibold">{err}</div>}
+                <div className="mt-auto flex gap-2">
+                  <button onClick={reset} className="px-4 py-3 rounded-xl border border-slate-300 text-slate-700 font-semibold">Annulla</button>
+                  <button onClick={() => verifyWith(code, amount)} className="flex-1 py-3 rounded-xl bg-blue-700 text-white font-bold">Verifica QR</button>
+                </div>
+              </div>
+            )}
+            {mode === 'confirm' && calc && (
+              <div className="flex-1 flex flex-col">
+                <div className="flex items-center gap-2 text-emerald-700 font-bold mb-2"><Icon n="check" c="bg-emerald-100 rounded-full p-0.5" />QR valido · Sconto Istantaneo Attivo</div>
+                <div className="bg-white rounded-xl border border-slate-200 p-3 text-sm space-y-1.5">
+                  <div className="flex justify-between"><span className="text-slate-500">Cliente</span><b>{S.user.name} R.</b></div>
+                  <div className="flex justify-between"><span className="text-slate-500">Offerta</span><b className="text-right">{calc.offerTitle}</b></div>
+                  <div className="flex justify-between"><span className="text-slate-500">Carta associata</span><b>{calc.cardLabel}</b></div>
+                  <div className="flex justify-between"><span className="text-slate-500">Conto</span><b>{eur(calc.amount)}</b></div>
+                  <div className="flex justify-between text-emerald-700"><span>{calc.label}</span><b>−{eur(calc.benefit)}</b></div>
+                  <div className="flex justify-between border-t pt-1.5 text-base"><span className="font-semibold">Totale da pagare</span><b>{eur(calc.charge)}</b></div>
+                </div>
+                <div className="text-[11px] text-slate-500 mt-2 flex gap-1"><Icon n="shield" s={12} c="shrink-0 mt-0.5" />Lo sconto è applicato subito al conto; il residuo viene addebitato in Card Not Present sul token della carta scelta dal cliente.</div>
+                <div className="mt-auto flex gap-2 pt-3">
+                  <button onClick={() => setMode('redeem')} className="px-4 py-3 rounded-xl border border-slate-300 text-slate-700 font-semibold">Modifica</button>
+                  <button onClick={() => setMode('processing')} className="flex-1 py-3 rounded-xl bg-emerald-600 text-white font-bold">Brucia QR e incassa {eur(calc.charge)}</button>
+                </div>
+              </div>
+            )}
+            {mode === 'processing' && (
+              <div className="flex-1 flex flex-col justify-center">
+                <div className="text-center font-bold text-slate-900 mb-4">Applicazione sconto e incasso…</div>
+                {steps.map((st, i) => (
+                  <div key={st} className={'flex items-center gap-3 py-2 text-sm ' + (i <= step ? 'text-slate-900' : 'text-slate-300')}>
+                    <div className={'w-6 h-6 rounded-full flex items-center justify-center ' + (i < step || step === steps.length - 1 ? 'bg-emerald-500 text-white' : i === step ? 'bg-blue-600 text-white animate-pulse' : 'bg-slate-200')}>{(i < step || step === steps.length - 1) ? <Icon n="check" s={12} stroke={3} /> : <span className="text-[10px] font-bold">{i + 1}</span>}</div>{st}
+                  </div>
+                ))}
+              </div>
+            )}
+            {mode === 'receipt' && calc && (
+              <div className="flex-1 flex flex-col anim-pop">
+                <div className="text-center mb-2"><div className="w-12 h-12 mx-auto rounded-full bg-emerald-500 text-white flex items-center justify-center"><Icon n="check" s={26} stroke={3} /></div><div className="font-extrabold text-slate-900 mt-1">Sconto Applicato al Conto</div></div>
+                <div className="bg-white rounded-xl border border-dashed border-slate-300 p-3 text-xs font-mono space-y-1 text-slate-700">
+                  <div className="text-center font-bold text-slate-900 font-sans">{S.shop.name}</div>
+                  <div className="text-center text-[10px] text-slate-500 font-sans">{S.shop.address}</div>
+                  <div className="border-t border-dashed my-1" />
+                  <div className="flex justify-between"><span>Data</span><span>{new Date().toLocaleString('it-IT')}</span></div>
+                  <div className="flex justify-between"><span>ID transazione</span><span>{calc.tx}</span></div>
+                  <div className="flex justify-between"><span>Cod. autorizz.</span><span>{calc.auth}</span></div>
+                  <div className="flex justify-between"><span>Tipo</span><span>CNP · token</span></div>
+                  <div className="flex justify-between"><span>Carta</span><span>{calc.cardLabel}</span></div>
+                  <div className="border-t border-dashed my-1" />
+                  <div className="flex justify-between"><span>Totale conto</span><span>{eur(calc.amount)}</span></div>
+                  <div className="flex justify-between"><span>{calc.label} ({calc.offerTitle.slice(0, 16)})</span><span>-{eur(calc.benefit)}</span></div>
+                  <div className="flex justify-between font-bold text-slate-900"><span>ADDEBITATO</span><span>{eur(calc.charge)}</span></div>
+                  <div className="text-[10px] text-emerald-700 font-sans pt-1">Sconto istantaneo applicato al conto: il cliente ha risparmiato {eur(calc.benefit)}.</div>
+                </div>
+                <button onClick={reset} className="mt-auto py-3 rounded-xl bg-blue-700 text-white font-bold">Nuova operazione</button>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ============================== APP CONSUMER (DRW) ============================== */
+function ConsumerApp() {
+  const { S, A } = useApp();
+  const U = S.user;
+  const [tab, setTab] = useState('home');
+  const [sel, setSel] = useState(null);
+  const [mode, setMode] = useState('list');
+  const [cat, setCat] = useState('Tutti');
+  const [reserveCtx, setReserveCtx] = useState(null);
+  const [bookCtx, setBookCtx] = useState(null);
+  const [qrView, setQrView] = useState(null);
+  const merchants = getMerchants(S);
+  const activeQr = S.reservations.filter((r) => r.status === 'active');
+  const shown = merchants.filter((m) => cat === 'Tutti' || m.cat === cat);
+  const selM = merchants.find((m) => m.id === sel);
+  useEffect(() => { const q = S.flags.qrRequest; if (!q) return; setTab('wallet'); setSel(null); setQrView(q.resId); A.clearQrRequest(); }, [S.flags.qrRequest]);
+  const startBook = (m, d, o) => {
+    if (!U.registered) { A.openOnboarding(); return; }
+    setBookCtx({ m, d, o, card: U.cards[0] && U.cards[0].id });
+  };
+  const confirmBook = () => {
+    const { m, d, o, card } = bookCtx;
+    const id = A.reserve(m, o, card, d);
+    setBookCtx(null); setQrView(id); setTab('wallet'); setSel(null);
+  };
+
+  const startReserve = (m, o) => {
+    if (!U.registered) { A.openOnboarding(); return; }
+    const ex = S.reservations.find((r) => r.offerId === o.id && r.status === 'active');
+    if (ex) { A.toast('Hai già prenotato questa offerta: ecco il tuo QR', 'consumer'); setQrView(ex.id); return; }
+    setReserveCtx({ m, o, card: U.cards[0] && U.cards[0].id });
+  };
+  const confirmReserve = () => {
+    const { m, o, card } = reserveCtx;
+    const id = A.reserve(m, o, card);
+    setReserveCtx(null); setQrView(id); setTab('wallet'); setSel(null);
+  };
+
+  const tabs = [['home', 'Esplora', 'home'], ['wallet', 'Wallet', 'wallet'], ['profile', 'Profilo', 'user']];
+  return (
+    <Device label="Vista 2 · Dojo Rewards (Consumer)">
+      <div className="bg-gradient-to-br from-[#161614] to-[#34342b] text-white px-4 pt-7 pb-4">
+        <div className="flex items-center justify-between">
+          <div><div className="flex items-center gap-2"><span className="font-black tracking-[0.18em] text-base leading-none">DOJO</span><span className="text-[11px] uppercase tracking-wider text-white/70">Rewards</span></div><div className="text-lg font-extrabold leading-tight">{U.registered ? `Ciao ${U.name}!` : 'Benvenuta in DRW'}</div></div>
+          <div className="flex items-center gap-2">{U.registered && <div className="bg-white/20 rounded-full px-3 py-1 text-sm font-bold flex items-center gap-1"><Icon n="tag" s={14} />−{eur(U.saved)}</div>}<div className="w-9 h-9 rounded-full bg-white/25 flex items-center justify-center font-bold">G</div></div>
+        </div>
+        <div className="mt-2 text-xs text-white/85 flex items-center gap-1"><Icon n="pin" s={12} />Parma · Centro storico</div>
+      </div>
+
+      <div className="flex-1 overflow-y-auto noscroll bg-slate-50">
+        {tab === 'home' && !selM && (
+          <div className="p-4">
+            {!U.registered && (
+              <div className="rounded-2xl bg-white border border-indigo-200 p-4 mb-4 shadow-sm">
+                <div className="flex gap-3"><div className="w-11 h-11 rounded-xl bg-indigo-100 text-indigo-700 flex items-center justify-center"><Icon n="qr" s={22} /></div><div><div className="font-bold text-slate-900">Sei al tavolo da Mario?</div><div className="text-xs text-slate-500">Inquadra il QR sul POS per iscriverti in un tocco e attivare gli sconti istantanei.</div></div></div>
+                <button onClick={A.openOnboarding} className="mt-3 w-full py-2.5 rounded-xl bg-gradient-to-r from-[#161614] to-[#34342b] text-white font-bold text-sm flex items-center justify-center gap-2"><Icon n="qr" s={16} />Simula scansione QR al tavolo/POS</button>
+              </div>
+            )}
+            <div className="flex items-center justify-between mb-2">
+              <div className="font-bold text-slate-900">Vicino a te</div>
+              <div className="flex bg-slate-200 rounded-lg p-0.5">{[['list', 'list'], ['map', 'map']].map(([k, ic]) => <button key={k} onClick={() => setMode(k)} className={'px-2.5 py-1 rounded-md ' + (mode === k ? 'bg-white shadow text-indigo-700' : 'text-slate-500')}><Icon n={ic} s={16} /></button>)}</div>
+            </div>
+            <div className="flex gap-2 mb-3 overflow-x-auto noscroll">{['Tutti', ...CATS].map((c) => <button key={c} onClick={() => setCat(c)} className={'px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap ' + (cat === c ? 'bg-indigo-600 text-white' : 'bg-white border border-slate-200 text-slate-600')}>{c}</button>)}</div>
+            {mode === 'map' && <CityMap merchants={shown} onPick={setSel} />}
+            {mode === 'list' && shown.map((m) => (
+              <button key={m.id} onClick={() => setSel(m.id)} className="w-full text-left bg-white rounded-2xl border border-slate-200 overflow-hidden mb-3 shadow-sm anim-fade">
+                <CoverArt c={m.cover} className="h-24">{m.offers.some((o) => o.boost) && <span className="absolute top-2 left-2 bg-amber-400 text-slate-900 text-[10px] font-extrabold rounded-full px-2 py-0.5">IN EVIDENZA</span>}</CoverArt>
+                <div className="p-3">
+                  <div className="flex items-start justify-between"><div><div className="font-bold text-slate-900 leading-tight">{m.name}</div><div className="text-xs text-slate-500">{m.sub} · {m.dist.toString().replace('.', ',')} km</div></div><div className="flex items-center gap-1 text-xs font-bold text-amber-600"><Icon n="star" s={12} c="fill-amber-400" />{m.rating.toString().replace('.', ',')}</div></div>
+                  <div className="mt-2 flex flex-wrap gap-1.5">{m.offers.length === 0 && <span className="text-[11px] text-slate-400">Nessuna offerta attiva</span>}{m.offers.map((o) => <span key={o.id} className="inline-flex items-center gap-1 bg-emerald-50 text-emerald-800 border border-emerald-200 rounded-full px-2 py-0.5 text-[11px] font-bold"><Icon n={TYPE_ICON[o.type]} s={11} />{o.type === 'omaggio' ? 'Omaggio' : o.type === 'saldi' ? `−${o.pct}% saldi` : `−${o.pct}% al conto`}</span>)}</div>
+                </div>
+              </button>
+            ))}
+          </div>
+        )}
+
+        {tab === 'home' && selM && <MerchantDetail m={selM} back={() => setSel(null)} onReserve={startReserve} onBook={startBook} />}
+
+        {tab === 'wallet' && (
+          <div className="p-4">
+            <div className="rounded-2xl bg-gradient-to-br from-[#161614] to-[#34342b] text-white p-4 shadow-lg">
+              <div className="text-xs text-white/80">Risparmiato con DRW</div>
+              <div className="text-3xl font-extrabold">{eur(U.saved)}</div>
+              <div className="text-xs text-white/85 mt-1">Sconti istantanei applicati direttamente al conto</div>
+            </div>
+            <div className="font-bold text-slate-900 mt-4 mb-2">QR attivi ({activeQr.length})</div>
+            {!U.registered && <div className="text-sm text-slate-400">Registrati con la scansione QR per iniziare.</div>}
+            {U.registered && activeQr.length === 0 && <div className="rounded-xl border border-dashed border-slate-300 p-4 text-sm text-slate-400 text-center">Nessun QR attivo. Prenota un’offerta dalla sezione Esplora.</div>}
+            {activeQr.map((r) => (
+              <button key={r.id} onClick={() => setQrView(r.id)} className="w-full text-left bg-white rounded-xl border border-slate-200 p-3 mb-2 flex items-center gap-3 shadow-sm anim-pop">
+                <QR value={r.code} size={64} />
+                <div className="flex-1 min-w-0"><div className="font-bold text-slate-900 truncate">{r.merchantName}</div><div className="text-xs text-slate-500 truncate">{r.offerTitle}</div><div className="font-mono text-[11px] text-indigo-700 mt-0.5">{r.code}</div>{r.booking && <div className="text-[11px] text-slate-500 mt-0.5">{r.booking.table} · {r.booking.covers} coperti · {r.booking.day} {r.booking.time}</div>}</div>
+                <Pill tone="green" className="!text-[10px] text-center">Sconto Istantaneo Attivo</Pill>
+              </button>
+            ))}
+            {S.reservations.some((r) => r.status === 'redeemed') && <div className="font-bold text-slate-900 mt-4 mb-2">Storico</div>}
+            {S.reservations.filter((r) => r.status === 'redeemed').map((r) => (
+              <div key={r.id} className="bg-white rounded-xl border border-slate-200 p-3 mb-2 flex items-center gap-3 anim-pop">
+                <div className="w-10 h-10 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center"><Icon n="check" /></div>
+                <div className="flex-1"><div className="font-semibold text-slate-900 text-sm">{r.merchantName}</div><div className="text-xs text-slate-500">Conto {eur(r.amount)} → pagato {eur(r.amount - r.benefit)} · {r.cardLabel}</div></div>
+                <div className="text-right"><Pill tone="green" className="!text-[10px]">Sconto Applicato al Conto</Pill><div className="text-sm font-extrabold text-emerald-700 mt-1">−{eur(r.benefit)}</div></div>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {tab === 'profile' && (
+          <div className="p-4">
+            <div className="bg-white rounded-2xl border border-slate-200 p-4 flex items-center gap-3"><div className="w-14 h-14 rounded-full bg-gradient-to-br from-[#161614] to-[#34342b] text-white text-xl font-extrabold flex items-center justify-center">G</div><div><div className="font-bold text-slate-900">{U.name} {U.surname}</div><div className="text-xs text-slate-500">{U.age} anni · {U.city} · Interessi: Food, Shopping</div></div></div>
+            {U.registered ? (
+              <>
+                <div className="font-bold text-slate-900 mt-4 mb-2">Carte salvate in DRW</div>
+                {U.cards.map((c) => <div key={c.id} className="bg-white rounded-xl border border-slate-200 p-3 mb-2 flex items-center gap-3"><Icon n="card" c="text-indigo-600" /><div className="flex-1 text-sm font-semibold text-slate-800">{c.label}</div><Pill tone="green"><Icon n="shield" s={10} />Tokenizzata</Pill></div>)}
+                <div className="bg-white rounded-xl border border-slate-200 p-3 mt-3 text-sm text-slate-700">Accesso con: <b>{U.method}</b><br />Consenso marketing: <b>{U.consent ? 'Sì' : 'No'}</b></div>
+                <button onClick={A.logout} className="mt-4 w-full py-2.5 rounded-xl border border-slate-300 text-slate-600 font-semibold text-sm">Esci (rifai l’onboarding in demo)</button>
+              </>
+            ) : <div className="mt-4 text-sm text-slate-500">Non hai ancora completato l’iscrizione. Torna in Esplora e simula la scansione del QR.</div>}
+          </div>
+        )}
+      </div>
+
+      <div className="grid grid-cols-3 border-t border-slate-200 bg-white">
+        {tabs.map(([k, l, ic]) => (
+          <button key={k} onClick={() => { setTab(k); if (k === 'home') setSel(null); }} className={'relative py-2.5 flex flex-col items-center gap-0.5 text-[10px] font-semibold ' + (tab === k ? 'text-indigo-600' : 'text-slate-400')}>
+            <Icon n={ic} s={20} />{l}{k === 'wallet' && activeQr.length > 0 && <span className="absolute top-1.5 right-[32%] bg-rose-500 text-white rounded-full text-[9px] w-4 h-4 flex items-center justify-center">{activeQr.length}</span>}
+          </button>
+        ))}
+      </div>
+
+      {S.flags.onboardingOpen && <OnboardingSheet />}
+      {reserveCtx && (
+        <Sheet onClose={() => setReserveCtx(null)}>
+          <h3 className="font-bold text-lg text-slate-900">Attiva sconto istantaneo</h3>
+          <div className="rounded-xl bg-gradient-to-br from-[#161614] to-[#34342b] text-white p-3 my-3"><div className="text-xs text-white/80">{reserveCtx.m.name}</div><div className="font-extrabold">{reserveCtx.o.title}</div></div>
+          <div className="text-sm font-semibold text-slate-700 mb-2">Associa una carta</div>
+          {U.cards.map((c) => (
+            <button key={c.id} onClick={() => setReserveCtx({ ...reserveCtx, card: c.id })} className={'w-full flex items-center gap-3 p-3 rounded-xl border-2 mb-2 text-left ' + (reserveCtx.card === c.id ? 'border-indigo-600 bg-indigo-50' : 'border-slate-200')}>
+              <Icon n="card" c="text-indigo-600" /><span className="flex-1 text-sm font-semibold">{c.label}</span>{reserveCtx.card === c.id && <Icon n="check" c="text-indigo-600" />}
+            </button>
+          ))}
+          <div className="text-[11px] text-slate-500 flex gap-1 mb-3"><Icon n="shield" s={12} c="shrink-0 mt-0.5" />Non verrà addebitato nulla ora. La carta è tokenizzata: lo sconto istantaneo viene applicato al conto quando il QR viene letto in cassa.</div>
+          <button onClick={confirmReserve} className="w-full py-3 rounded-xl bg-gradient-to-r from-[#161614] to-[#34342b] text-white font-bold">Conferma e genera QR</button>
+        </Sheet>
+      )}
+      {bookCtx && (
+        <Sheet onClose={() => setBookCtx(null)}>
+          <h3 className="font-bold text-lg text-slate-900">Conferma prenotazione</h3>
+          <div className="rounded-xl bg-slate-100 p-3 my-3 text-sm space-y-1">
+            <div className="font-bold text-slate-900">{bookCtx.m.name}</div>
+            <div className="text-slate-600">{bookCtx.d.covers} coperti · {bookCtx.d.day} alle {bookCtx.d.time}</div>
+            <div className="text-emerald-700 font-semibold flex items-center gap-1"><Icon n="percent" s={13} />{bookCtx.o.title}</div>
+          </div>
+          <div className="text-sm font-semibold text-slate-700 mb-2">Carta associata allo sconto</div>
+          {U.cards.map((c) => (
+            <button key={c.id} onClick={() => setBookCtx({ ...bookCtx, card: c.id })} className={'w-full flex items-center gap-3 p-3 rounded-xl border-2 mb-2 text-left ' + (bookCtx.card === c.id ? 'border-indigo-600 bg-indigo-50' : 'border-slate-200')}>
+              <Icon n="card" c="text-indigo-600" /><span className="flex-1 text-sm font-semibold">{c.label}</span>{bookCtx.card === c.id && <Icon n="check" c="text-indigo-600" />}
+            </button>
+          ))}
+          <div className="text-[11px] text-slate-500 flex gap-1 mb-3"><Icon n="bell" s={12} c="shrink-0 mt-0.5" />Il ristorante riceve subito la notifica su AppPosD e SmartPosD. A fine pasto mostra il QR: lo sconto viene applicato al conto.</div>
+          <button onClick={confirmBook} className="w-full py-3 rounded-xl bg-gradient-to-r from-[#161614] to-[#34342b] text-white font-bold">Prenota il tavolo e genera il QR</button>
+        </Sheet>
+      )}
+      {qrView && (() => {
+        const r = S.reservations.find((x) => x.id === qrView);
+        if (!r) return null;
+        return (
+          <Sheet onClose={() => setQrView(null)} center>
+            <div className="text-center">
+              <div className="text-xs text-slate-500">{r.merchantName}</div>
+              <div className="font-extrabold text-slate-900 mb-3">{r.offerTitle}</div>
+              <div className="relative inline-block"><QR value={r.code} size={200} />{r.status === 'redeemed' && <div className="absolute inset-0 bg-white/80 rounded-lg flex items-center justify-center"><Pill tone="green" className="!text-sm !px-3 !py-2 text-center"><Icon n="check" s={16} />Sconto Applicato al Conto</Pill></div>}</div>
+              <div className="font-mono text-indigo-700 font-bold mt-2 tracking-wider">{r.code}</div>
+              <div className="text-xs text-slate-500 mt-1">Carta: {r.cardLabel}</div>
+              {r.status === 'active' ? <><div className="text-sm font-bold text-emerald-700 mt-3">Sconto Istantaneo Attivo</div><div className="text-xs text-slate-500 mt-1">Mostra questo QR a fine pasto: lo sconto verrà applicato direttamente al conto.</div></> : <div className="text-sm font-bold text-emerald-700 mt-3">Sconto Applicato al Conto: −{eur(r.benefit)} · hai pagato {eur(r.amount - r.benefit)}</div>}
+              <button onClick={() => setQrView(null)} className="mt-4 w-full py-2.5 rounded-xl bg-slate-900 text-white font-semibold">Chiudi</button>
+            </div>
+          </Sheet>
+        );
+      })()}
+    </Device>
+  );
+}
+
+function OnboardingSheet() {
+  const { S, A } = useApp();
+  const [consent, setConsent] = useState(true);
+  const [busy, setBusy] = useState('');
+  const go = (m) => { setBusy(m); setTimeout(() => A.register(m, consent), 800); };
+  const btn = 'w-full py-3 rounded-xl font-bold flex items-center justify-center gap-2 disabled:opacity-60';
+  return (
+    <Sheet onClose={() => !busy && A.closeOnboarding()}>
+      <div className="text-center">
+        <div className="w-14 h-14 mx-auto rounded-2xl bg-gradient-to-br from-[#161614] to-[#34342b] text-white flex items-center justify-center mb-2"><Icon n="zap" s={28} /></div>
+        <h3 className="font-extrabold text-lg text-slate-900">Entra in Dojo Rewards in 1 secondo</h3>
+        <p className="text-sm text-slate-500 mb-4">Hai scansionato il QR di <b>{S.shop.name}</b>. Nessun modulo da compilare.</p>
+      </div>
+      <button disabled={!!busy} onClick={() => go('Apple Pay')} className={btn + ' bg-black text-white'}>{busy === 'Apple Pay' ? 'Verifica in corso…' : <><Icon n="card" s={16} />Continua con Apple Pay</>}</button>
+      <button disabled={!!busy} onClick={() => go('Google')} className={btn + ' bg-white border border-slate-300 text-slate-800 mt-2'}>{busy === 'Google' ? 'Verifica in corso…' : <><span className="font-black text-blue-600">G</span>Continua con Google</>}</button>
+      <button disabled={!!busy} onClick={() => go('Passkey')} className={btn + ' bg-indigo-600 text-white mt-2'}>{busy === 'Passkey' ? 'Verifica in corso…' : <><Icon n="fingerprint" s={16} />Continua con Passkey</>}</button>
+      <label className="flex gap-2 mt-4 text-xs text-slate-600 items-start"><input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} className="mt-0.5 w-4 h-4 accent-indigo-600" />Acconsento a ricevere offerte e comunicazioni di marketing dai locali aderenti a Dojo Rewards (revocabile in ogni momento).</label>
+    </Sheet>
+  );
+}
+
+function BookingForm({ m, onBook }) {
+  const [covers, setCovers] = useState(2);
+  const [day, setDay] = useState(0);
+  const [time, setTime] = useState('20:30');
+  const [offerId, setOfferId] = useState(m.offers[0] ? m.offers[0].id : '');
+  const days = useMemo(() => Array.from({ length: 5 }, (_, i) => { const d = new Date(); d.setDate(d.getDate() + i); return i === 0 ? 'Oggi' : i === 1 ? 'Domani' : d.toLocaleDateString('it-IT', { weekday: 'short', day: 'numeric', month: 'short' }); }), []);
+  const times = ['12:30', '13:00', '19:30', '20:00', '20:30', '21:00', '21:30'];
+  const chosen = m.offers.find((o) => o.id === offerId) || m.offers[0];
+  const chip = (on) => 'px-3 py-1.5 rounded-lg text-xs font-bold border whitespace-nowrap ' + (on ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white border-slate-200 text-slate-600');
+  return (
+    <div className="mt-4 bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+      <div className="flex items-center gap-2 font-bold text-slate-900 mb-3"><Icon n="clock" c="text-indigo-600" />Prenota un tavolo</div>
+      <div className="flex items-center justify-between mb-3"><span className="text-sm text-slate-600">Coperti</span>
+        <div className="flex items-center gap-3"><button onClick={() => setCovers(Math.max(1, covers - 1))} className="w-8 h-8 rounded-full border border-slate-300 font-bold">−</button><b className="w-6 text-center">{covers}</b><button onClick={() => setCovers(Math.min(10, covers + 1))} className="w-8 h-8 rounded-full border border-slate-300 font-bold">+</button></div></div>
+      <div className="text-xs font-semibold text-slate-500 mb-1">Giorno</div>
+      <div className="flex gap-2 overflow-x-auto noscroll mb-3">{days.map((d, i) => <button key={d} onClick={() => setDay(i)} className={chip(day === i)}>{d}</button>)}</div>
+      <div className="text-xs font-semibold text-slate-500 mb-1">Orario</div>
+      <div className="flex gap-2 overflow-x-auto noscroll mb-3">{times.map((t) => <button key={t} onClick={() => setTime(t)} className={chip(time === t)}>{t}</button>)}</div>
+      <div className="text-xs font-semibold text-slate-500 mb-1">Sconto istantaneo da usare a fine pasto</div>
+      {m.offers.length === 0 && <div className="text-xs text-slate-400 mb-3">Nessuno sconto attivo al momento: la prenotazione con QR non è disponibile.</div>}
+      {m.offers.map((o) => (
+        <button key={o.id} onClick={() => setOfferId(o.id)} className={'w-full text-left flex items-center gap-2 p-2.5 rounded-xl border-2 mb-2 ' + (chosen && chosen.id === o.id ? 'border-emerald-500 bg-emerald-50' : 'border-slate-200')}>
+          <Icon n={TYPE_ICON[o.type]} c="text-emerald-600" s={16} /><span className="text-sm font-semibold text-slate-800 flex-1">{o.title}</span>{chosen && chosen.id === o.id && <Icon n="check" c="text-emerald-600" s={16} />}
+        </button>
+      ))}
+      <button disabled={!chosen} onClick={() => onBook(m, { covers, day: days[day], time }, chosen)} className="w-full mt-1 py-3 rounded-xl bg-gradient-to-r from-[#161614] to-[#34342b] text-white font-bold disabled:opacity-40">Prenota tavolo</button>
+    </div>
+  );
+}
+
+function MerchantDetail({ m, back, onReserve, onBook }) {
+  const { S } = useApp();
+  return (
+    <div className="anim-fade">
+      <CoverArt c={m.cover} className="h-40">
+        <button onClick={back} className="absolute top-3 left-3 w-9 h-9 rounded-full bg-white/90 text-slate-800 flex items-center justify-center"><Icon n="back" /></button>
+      </CoverArt>
+      <div className="p-4 -mt-5 relative bg-slate-50 rounded-t-3xl">
+        <div className="flex items-start justify-between"><div><h2 className="text-xl font-extrabold text-slate-900 leading-tight">{m.name}</h2><div className="text-xs text-slate-500">{m.tagline || m.sub}</div></div><div className="flex items-center gap-1 text-sm font-bold text-amber-600"><Icon n="star" s={14} c="fill-amber-400" />{m.rating.toString().replace('.', ',')}</div></div>
+        <div className="mt-3 space-y-2">
+          {m.offers.length === 0 && <div className="rounded-xl border border-dashed border-slate-300 p-4 text-sm text-slate-400 text-center">Nessuna offerta attiva al momento.</div>}
+          {m.offers.map((o) => (
+            <div key={o.id} className="rounded-2xl p-4 text-white bg-gradient-to-br from-[#161614] to-[#34342b] shadow-lg anim-pop">
+              <div className="flex items-center gap-2 text-xs text-white/85"><Icon n={TYPE_ICON[o.type]} s={14} />{TYPE_LABEL[o.type]}{o.boost && <span className="bg-amber-400 text-slate-900 rounded-full px-2 py-0.5 text-[10px] font-extrabold">IN EVIDENZA</span>}</div>
+              <div className="text-xl font-extrabold mt-1">{o.title}</div>
+              {o.expires && <div className="text-xs text-white/80 mt-0.5">Valida fino al {fmtDate(o.expires)}</div>}
+              <button onClick={() => onReserve(m, o)} className="mt-3 w-full py-2.5 rounded-xl bg-[#d7f35c] text-[#161614] font-extrabold">Attiva sconto istantaneo</button>
+            </div>
+          ))}
+        </div>
+        {m.bookable && <BookingForm m={m} onBook={onBook} />}
+        <p className="text-sm text-slate-700 mt-4">{m.desc}</p>
+        <div className="mt-3 bg-white rounded-xl border border-slate-200 p-3 text-sm space-y-2">
+          <div className="flex gap-2"><Icon n="pin" s={16} c="text-indigo-600 shrink-0 mt-0.5" /><span>{m.address} · {m.dist.toString().replace('.', ',')} km da te</span></div>
+          <div className="flex gap-2"><Icon n="clock" s={16} c="text-indigo-600 shrink-0 mt-0.5" /><div>{m.hours.map((h, i) => <div key={i}>{h}</div>)}</div></div>
+          {m.phone && <div className="flex gap-2"><Icon n="phone" s={16} c="text-indigo-600 shrink-0 mt-0.5" /><span>{m.phone}</span></div>}
+        </div>
+        {m.gallery && m.gallery.length > 0 && (
+          <div className="mt-3"><div className="font-bold text-slate-900 mb-2">Gli interni</div><div className="flex gap-2">{m.gallery.map((g, i) => <CoverArt key={i} c={g} className="h-20 flex-1 rounded-xl" />)}</div></div>
+        )}
+        {m.menu && (
+          <div className="mt-4"><div className="font-bold text-slate-900 mb-2">Menu</div>
+            <div className="bg-white rounded-xl border border-slate-200 divide-y">{m.menu.map((it, i) => <div key={i} className="flex justify-between p-3 text-sm"><span className="text-slate-800">{it.n}</span><b className="text-slate-900">{eur(it.p)}</b></div>)}</div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function CityMap({ merchants, onPick }) {
+  const [p, setP] = useState(null);
+  const pc = { Food: '#f97316', Shopping: '#8a8678', Benessere: '#a8c926' };
+  const sel = merchants.find((m) => m.id === p);
+  return (
+    <div>
+      <div className="rounded-2xl overflow-hidden border border-slate-200 bg-[#e8efe6]">
+        <svg viewBox="0 0 340 230" className="w-full">
+          <rect width="340" height="230" fill="#e9efe4" />
+          <path d="M0 160 C60 140 110 190 170 170 S290 130 340 150 L340 175 C290 155 220 195 170 192 S60 165 0 185 Z" fill="#bcd9ee" />
+          <g stroke="#fff" strokeWidth="9" strokeLinecap="round" fill="none"><path d="M10 100 H330" /><path d="M120 5 V225" /><path d="M250 5 V225" /><path d="M20 30 L320 210" strokeWidth="6" /></g>
+          <g stroke="#d4dccd" strokeWidth="1" fill="none"><path d="M10 60 H330" /><path d="M10 140 H330" /><path d="M190 5 V225" /><path d="M300 5 V225" /></g>
+          <rect x="130" y="108" width="46" height="26" fill="#cfe5c4" rx="4" /><text x="153" y="124" fontSize="8" textAnchor="middle" fill="#4b6b3c">Parco Ducale</text>
+          <circle cx="195" cy="118" r="7" fill="#2563eb" stroke="#fff" strokeWidth="2" /><text x="195" y="109" fontSize="8" textAnchor="middle" fill="#1f1f1b" fontWeight="700">Tu</text>
+          {merchants.map((m) => (
+            <g key={m.id} onClick={() => setP(m.id)} style={{ cursor: 'pointer' }}>
+              {p === m.id && <circle cx={m.map.x} cy={m.map.y - 12} r="14" fill={pc[m.cat]} opacity="0.25" />}
+              <path d={`M${m.map.x} ${m.map.y + 2} c-9 -10 -9 -22 0 -22 s9 12 0 22z`} fill={pc[m.cat]} stroke="#fff" strokeWidth="1.5" />
+              <circle cx={m.map.x} cy={m.map.y - 12} r="3" fill="#fff" />
+            </g>
+          ))}
+        </svg>
+      </div>
+      <div className="mt-2 text-xs text-slate-500 flex gap-3">{CATS.map((c) => <span key={c} className="flex items-center gap-1"><span className="w-2 h-2 rounded-full" style={{ background: pc[c] }} />{c}</span>)}</div>
+      {sel ? (
+        <button onClick={() => onPick(sel.id)} className="w-full mt-3 bg-white rounded-xl border border-slate-200 p-3 text-left flex items-center gap-3 anim-pop">
+          <CoverArt c={sel.cover} className="w-14 h-14 rounded-lg shrink-0" emoji={false}><div className="absolute inset-0 flex items-center justify-center text-2xl">{sel.cover.e}</div></CoverArt>
+          <div className="flex-1 min-w-0"><div className="font-bold text-slate-900 truncate">{sel.name}</div><div className="text-xs text-slate-500">{sel.dist.toString().replace('.', ',')} km · {sel.offers.length ? sel.offers[0].title : 'Nessuna offerta'}</div></div><Icon n="arrow" c="text-indigo-600" />
+        </button>
+      ) : <div className="mt-3 text-xs text-slate-400 text-center">Tocca un pin per vedere il locale.</div>}
+    </div>
+  );
+}
+
+/* ============================== VISTA 3: EXECUTIVE ============================== */
+const Slider = ({ l, v, set, min, max, step = 1, fmt }) => (
+  <div className="mb-3"><div className="flex justify-between text-xs mb-1"><span className="text-slate-600">{l}</span><b className="text-slate-900">{fmt ? fmt(v) : v}</b></div><input type="range" min={min} max={max} step={step} value={v} onChange={(e) => set(+e.target.value)} className="accent-blue-700" /></div>
+);
+
+const MODEL_DEFAULT = { m1: 1000, m5: 20000, vol: 100000, bps: 10, proPct: 22, ultraPct: 8, setup: 500000, run: 20000, media: 10000, perCity: 1000 };
+function runModel(p) {
+  const g = Math.pow(p.m5 / p.m1, 1 / 4);
+  const end = [0, 1, 2, 3, 4].map((i) => p.m1 * Math.pow(g, i));
+  const basePct = Math.max(0, 100 - p.proPct - p.ultraPct);
+  const arpm = ((basePct * 9 + p.proPct * 29 + p.ultraPct * 59) / 100) * 12;
+  let cum = 0;
+  const years = end.map((e, i) => {
+    const start = i === 0 ? 0 : end[i - 1]; const avg = (start + e) / 2;
+    const saas = avg * arpm; const msf = (avg * p.vol * p.bps) / 10000;
+    const cities = avg / p.perCity; const media = cities * p.media * 12;
+    const rev = saas + msf + media; const cost = (i === 0 ? p.setup : 0) + p.run * 12;
+    cum += rev - cost;
+    return { y: i + 1, end: e, avg, saas, msf, media, cities, rev, cost, net: rev - cost, cum };
+  });
+  const be = years.find((y) => y.cum >= 0);
+  return { years, cum5: cum, be: be ? be.y : null, arpm };
+}
+const eurK = (n) => (Math.abs(n) >= 1e6 ? (n / 1e6).toLocaleString('it-IT', { maximumFractionDigits: 2 }) + ' M€' : eur0(n));
+
+function ExecView() {
+  const { S } = useApp();
+  const [active, setActive] = useState(0);
+  const [playing, setPlaying] = useState(false);
+  useEffect(() => {
+    if (!playing) return;
+    let i = 0; setActive(0);
+    const t = setInterval(() => { i++; if (i > 4) { clearInterval(t); setPlaying(false); } else setActive(i); }, 1300);
+    return () => clearInterval(t);
+  }, [playing]);
+  const res = S.reservations;
+  const redeemed = res.filter((r) => r.status === 'redeemed');
+  const benefit = redeemed.reduce((s, r) => s + r.benefit, 0);
+  const steps = [
+    { t: 'Prenotazione / opt-in', who: 'DRW App', ic: 'user', live: `${res.length} prenotazioni`, d: 'Il cliente prenota il tavolo (coperti, giorno, orario) scegliendo lo sconto istantaneo e la carta salvata. Il ristorante riceve subito la notifica su AppPosD e SmartPosD.', code: '{ "event": "booking.created", "consumer": "usr_9f3a…", "table": { "covers": 2, "slot": "20:30" }, "offer": "c-4k2x", "payment_method": "pm_visa_••4417" }' },
+    { t: 'Tokenizzazione & QR', who: 'DRW · Token Service', ic: 'shield', live: `${res.length - redeemed.length} QR “Sconto Istantaneo Attivo”`, d: 'La carta è associata alla prenotazione via network token (nessun PAN in chiaro). DRW genera un QR univoco, firmato e monouso, legato a merchant, offerta e scadenza.', code: '{ "reservation": "res_7Hq2", "token_ref": "tok_net_81c…", "qr": "DRW-XXXX-XXXX", "sig": "ed25519:…", "single_use": true, "merchant": "mid_TDM_PR01" }' },
+    { t: 'Burn QR su SmartPosD', who: 'SmartPosD · Merchant', ic: 'qr', live: `${redeemed.length} QR bruciati`, d: 'A fine pasto il cliente mostra il QR dall’app DRW; il cameriere lo scansiona con l’app Dojo Rewards integrata sullo SmartPosD, che valida firma, merchant, scadenza e budget residuo.', code: '{ "action": "qr.burn", "terminal": "SmartPosD-00417", "qr": "DRW-XXXX-XXXX", "bill": 70.00, "currency": "EUR" }' },
+    { t: 'Sconto istantaneo & CNP', who: 'Dojo · Gateway', ic: 'zap', live: `${redeemed.length} conti scontati`, d: 'Lo sconto è applicato subito al conto; il residuo è addebitato in Card Not Present sul token. Idempotenza sul QR e autorizzazione presso l’issuer.', code: '{ "txn": "CNP-84120", "bill": 70.00, "discount": { "type": "instant", "pct": 10, "value": 7.00 }, "charge": 63.00, "auth": "approved" }' },
+    { t: 'Ricevuta & dati', who: 'DRW · Ledger', ic: 'receipt', live: `${eur(benefit)} di sconti`, d: 'Ricevuta generata su SmartPosD e in app, budget della campagna decrementato, KPI del merchant aggiornati. D registra canone di piano, +10 bps di MSF e media locale.', code: '{ "receipt": "RCP-33021", "campaign_spent": +7.00, "merchant_kpi": { "txs": +1 }, "acquirer_revenue": ["plan_fee", "msf_uplift_10bps", "local_media"] }' },
+  ];
+
+  const [p, setP] = useState(MODEL_DEFAULT);
+  const upd = (k) => (v) => setP((o) => ({ ...o, [k]: v }));
+  const R = useMemo(() => runModel(p), [p]);
+  const sens = useMemo(() => {
+    const items = [['m5', 'Merchant a fine Anno 5'], ['vol', 'Transato medio / merchant'], ['bps', 'Margine MSF (bps)'], ['media', 'Media locale / città / mese'], ['perCity', 'Merchant DRW per città'], ['proPct', 'Quota merchant Pro'], ['run', 'Costi running mensili']];
+    return items.map(([k, l]) => ({ k, l, lo: runModel({ ...p, [k]: p[k] * 0.8 }).cum5 - R.cum5, hi: runModel({ ...p, [k]: p[k] * 1.2 }).cum5 - R.cum5 }))
+      .sort((a, b) => Math.max(Math.abs(b.lo), Math.abs(b.hi)) - Math.max(Math.abs(a.lo), Math.abs(a.hi)));
+  }, [p, R]);
+  const sMax = Math.max(...sens.map((x) => Math.max(Math.abs(x.lo), Math.abs(x.hi))), 1);
+  const y5 = R.years[4];
+  const chartMax = Math.max(...R.years.map((y) => Math.max(Math.abs(y.net), Math.abs(y.cum))), 1);
+  const cy = (v) => 80 - (v / chartMax) * 65;
+
+  const planRows = [
+    ['Canone mensile', (P) => eur0(P.price)], ['Campagne / anno', (P) => P.quota], ['Sconto istantaneo massimo', (P) => '−' + P.maxPct + '%'],
+    ['Targeting (geo, età, sesso, interessi)', (P) => P.targeting], ['Boost in evidenza + push di zona', (P) => P.boost], ['Analytics avanzati', (P) => P.analytics],
+    ['Audience massima / campagna', (P) => (P.reachCap ? '~' + num(P.reachCap) : 'Illimitata')], ['Banda di comunicazione', (P) => P.bandLabel + ' ×' + P.band],
+  ];
+  return (
+    <div className="max-w-6xl mx-auto space-y-6">
+      <section className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
+          <div><h2 className="text-xl font-extrabold text-slate-900">Come funziona dietro le quinte</h2><p className="text-sm text-slate-500">Dalla prenotazione al ricavo dell’Acquirer. I contatori sono alimentati in tempo reale da ciò che fai nelle altre viste.</p></div>
+          <button onClick={() => setPlaying(true)} disabled={playing} className="px-4 py-2 rounded-xl bg-blue-700 text-white text-sm font-bold flex items-center gap-2 disabled:opacity-60"><Icon n="play" s={14} />{playing ? 'In riproduzione…' : 'Riproduci flusso'}</button>
+        </div>
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 my-4 text-center text-xs font-semibold">
+          {[['Consumer', 'DRW App', '#a8c926'], ['Dojo Rewards Platform', 'Campagne · Token · Ledger', '#8a8678'], ['Dojo', 'Gateway · SmartPosD · Settlement', '#1f1f1b'], ['Circuiti / Issuer', 'Autorizzazione CNP', '#475569']].map(([a, b, col]) => (
+            <div key={a} className="rounded-xl p-3 text-white" style={{ background: col }}><div>{a}</div><div className="text-[10px] font-normal opacity-80">{b}</div></div>
+          ))}
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-5 gap-3">
+          {steps.map((st, i) => (
+            <button key={i} onClick={() => { setPlaying(false); setActive(i); }} className={'relative text-left rounded-xl border-2 p-3 transition ' + (active === i ? 'border-blue-600 bg-blue-50 shadow-md' : 'border-slate-200 bg-white')}>
+              <div className="flex items-center gap-2 mb-1"><span className={'w-6 h-6 rounded-full text-xs font-bold flex items-center justify-center ' + (active === i ? 'bg-blue-600 text-white' : 'bg-slate-200 text-slate-600')}>{i + 1}</span><Icon n={st.ic} s={16} c={active === i ? 'text-blue-700' : 'text-slate-400'} /></div>
+              <div className="font-bold text-sm text-slate-900 leading-tight">{st.t}</div>
+              <div className="text-[11px] text-slate-500">{st.who}</div>
+              <div className="mt-2 text-[11px] font-bold text-emerald-700 bg-emerald-50 rounded-md px-1.5 py-0.5 inline-block">{st.live}</div>
+              {i < 4 && <Icon n="arrow" c="hidden md:block absolute -right-[13px] top-1/2 -translate-y-1/2 text-slate-300 z-10 bg-white rounded-full" s={20} />}
+            </button>
+          ))}
+        </div>
+        <div className="mt-4 rounded-xl bg-slate-900 text-slate-100 p-4 anim-fade" key={active}>
+          <div className="text-sm font-bold text-white mb-1">{active + 1}. {steps[active].t}</div>
+          <p className="text-sm text-slate-300 mb-3">{steps[active].d}</p>
+          <pre className="text-[11px] leading-relaxed text-emerald-300 whitespace-pre-wrap break-words font-mono">{steps[active].code}</pre>
+        </div>
+      </section>
+
+      <section className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+        <h2 className="text-xl font-extrabold text-slate-900">Piani merchant: Base · Pro · Ultra</h2>
+        <p className="text-sm text-slate-500 mb-3">Più campagne e più “banda di comunicazione” al crescere del piano. Piano attivo di Da Mario: <b>{PLANS[S.plan].name}</b> ({S.campaigns.length}/{PLANS[S.plan].quota} campagne usate).</p>
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm min-w-[520px]">
+            <thead><tr className="text-left text-xs text-slate-500"><th className="py-2">Funzione</th>{PLAN_ORDER.map((k) => <th key={k} className={'py-2 text-center ' + (S.plan === k ? 'text-blue-700' : '')}>{PLANS[k].name}{S.plan === k && ' ●'}</th>)}</tr></thead>
+            <tbody className="divide-y divide-slate-100">
+              {planRows.map(([f, fn]) => (
+                <tr key={f}><td className="py-2 text-slate-700">{f}</td>{PLAN_ORDER.map((k) => { const v = fn(PLANS[k]); return <td key={k} className="py-2 text-center font-semibold">{v === true ? <Icon n="check" c="text-emerald-600 inline" s={16} /> : v === false ? <Icon n="lock" c="text-slate-300 inline" s={14} /> : v}</td>; })}</tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
+          <div><h2 className="text-xl font-extrabold text-slate-900">Business case per D · 5 anni</h2><p className="text-sm text-slate-500">Ramp-up merchant, canoni dei 3 piani, +bps di MSF sul transato e media locale. Modifica le ipotesi: tabella e sensibilità si ricalcolano.</p></div>
+          <button onClick={() => setP(MODEL_DEFAULT)} className="px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-semibold text-slate-600">Ripristina ipotesi</button>
+        </div>
+        <div className="grid md:grid-cols-2 gap-x-8 mt-3">
+          <div>
+            <Slider l="Merchant attivi fine Anno 1" v={p.m1} set={upd('m1')} min={500} max={3000} step={100} fmt={num} />
+            <Slider l="Merchant attivi fine Anno 5" v={p.m5} set={upd('m5')} min={5000} max={40000} step={1000} fmt={num} />
+            <Slider l="Transato medio / merchant / anno" v={p.vol} set={upd('vol')} min={50000} max={200000} step={5000} fmt={eur0} />
+            <Slider l="Incremento MSF" v={p.bps} set={upd('bps')} min={2} max={25} fmt={(v) => '+' + v + ' bps'} />
+            <Slider l="Merchant su piano Pro" v={p.proPct} set={upd('proPct')} min={0} max={50} fmt={(v) => v + '%'} />
+          </div>
+          <div>
+            <Slider l="Merchant su piano Ultra" v={p.ultraPct} set={upd('ultraPct')} min={0} max={30} fmt={(v) => v + '%'} />
+            <Slider l="Media locale / città / mese (200-300k ab.)" v={p.media} set={upd('media')} min={2000} max={25000} step={500} fmt={eur0} />
+            <Slider l="Merchant DRW per città" v={p.perCity} set={upd('perCity')} min={300} max={2500} step={100} fmt={num} />
+            <Slider l="Setup una tantum (Anno 1)" v={p.setup} set={upd('setup')} min={100000} max={1500000} step={50000} fmt={eurK} />
+            <Slider l="Costi running / mese" v={p.run} set={upd('run')} min={5000} max={60000} step={1000} fmt={eur0} />
+          </div>
+        </div>
+        <div className="text-[11px] text-slate-400 mb-4">Quota Base = {Math.max(0, 100 - p.proPct - p.ultraPct)}% · ricavo medio canone {eur(R.arpm)} / merchant / anno. “Merchant DRW per città” e il mix dei piani sono ipotesi da validare.</div>
+
+        <div className="grid md:grid-cols-4 gap-3 mb-5">
+          {[['Ricavi Anno 5', eurK(y5.rev), 'text-blue-700'], ['Margine Anno 5', eurK(y5.net), y5.net >= 0 ? 'text-emerald-700' : 'text-rose-600'], ['Cumulato 5 anni', eurK(R.cum5), R.cum5 >= 0 ? 'text-emerald-700' : 'text-rose-600'], ['Break-even cumulato', R.be ? 'Anno ' + R.be : 'Oltre Anno 5', 'text-slate-900']].map(([l, v, c]) => (
+            <div key={l} className="rounded-xl bg-slate-50 p-4"><div className="text-xs text-slate-500">{l}</div><div className={'text-2xl font-extrabold ' + c}>{v}</div></div>
+          ))}
+        </div>
+
+        <div className="overflow-x-auto mb-5">
+          <table className="w-full text-sm min-w-[560px]">
+            <thead><tr className="text-xs text-slate-500 text-right"><th className="py-2 text-left"> </th>{R.years.map((y) => <th key={y.y} className="py-2">Anno {y.y}</th>)}</tr></thead>
+            <tbody className="divide-y divide-slate-100 text-right">
+              <tr><td className="py-1.5 text-left text-slate-600">Merchant (fine anno)</td>{R.years.map((y) => <td key={y.y}>{num(y.end)}</td>)}</tr>
+              <tr><td className="py-1.5 text-left text-slate-600">Città servite (media)</td>{R.years.map((y) => <td key={y.y}>{y.cities.toLocaleString('it-IT', { maximumFractionDigits: 1 })}</td>)}</tr>
+              <tr><td className="py-1.5 text-left text-slate-600">Canoni piani Base/Pro/Ultra</td>{R.years.map((y) => <td key={y.y}>{eurK(y.saas)}</td>)}</tr>
+              <tr><td className="py-1.5 text-left text-slate-600">Margine MSF incrementale</td>{R.years.map((y) => <td key={y.y}>{eurK(y.msf)}</td>)}</tr>
+              <tr><td className="py-1.5 text-left text-slate-600">Media locale</td>{R.years.map((y) => <td key={y.y}>{eurK(y.media)}</td>)}</tr>
+              <tr className="font-bold"><td className="py-1.5 text-left">Ricavi totali</td>{R.years.map((y) => <td key={y.y}>{eurK(y.rev)}</td>)}</tr>
+              <tr><td className="py-1.5 text-left text-slate-600">Costi (setup + running)</td>{R.years.map((y) => <td key={y.y}>−{eurK(y.cost)}</td>)}</tr>
+              <tr className="font-bold"><td className="py-1.5 text-left">Margine</td>{R.years.map((y) => <td key={y.y} className={y.net >= 0 ? 'text-emerald-700' : 'text-rose-600'}>{eurK(y.net)}</td>)}</tr>
+              <tr><td className="py-1.5 text-left text-slate-600">Cumulato</td>{R.years.map((y) => <td key={y.y} className={y.cum >= 0 ? 'text-emerald-700' : 'text-rose-600'}>{eurK(y.cum)}</td>)}</tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div className="grid md:grid-cols-2 gap-6">
+          <div>
+            <div className="text-sm font-bold text-slate-800 mb-2">Margine annuo (barre) e cumulato (linea)</div>
+            <svg viewBox="0 0 360 160" className="w-full">
+              <line x1="10" x2="350" y1="80" y2="80" stroke="#cbd5e1" />
+              {R.years.map((y, i) => { const h = Math.abs(y.net / chartMax) * 65; return (<g key={i}><rect x={i * 68 + 24} y={y.net >= 0 ? 80 - h : 80} width="32" height={h} rx="3" fill={y.net >= 0 ? '#a8c926' : '#f43f5e'} /><text x={i * 68 + 40} y="155" textAnchor="middle" fontSize="10" fill="#64748b">A{y.y}</text></g>); })}
+              <polyline fill="none" stroke="#1d4ed8" strokeWidth="2.5" points={R.years.map((y, i) => `${i * 68 + 40},${cy(y.cum)}`).join(' ')} />
+              {R.years.map((y, i) => <circle key={i} cx={i * 68 + 40} cy={cy(y.cum)} r="3.5" fill="#1d4ed8" />)}
+            </svg>
+          </div>
+          <div>
+            <div className="text-sm font-bold text-slate-800 mb-2">Sensibilità: Δ cumulato 5 anni con variabile −20% / +20%</div>
+            <div className="space-y-2">
+              {sens.map((x) => (
+                <div key={x.k} className="text-xs">
+                  <div className="flex justify-between text-slate-600 mb-0.5"><span>{x.l}</span><span className="font-mono">{eurK(x.lo)} / {eurK(x.hi)}</span></div>
+                  <div className="relative h-3 bg-slate-100 rounded">
+                    <div className="absolute top-0 bottom-0 left-1/2 w-px bg-slate-400" />
+                    {[x.lo, x.hi].map((v, i) => <div key={i} className="absolute top-0.5 bottom-0.5 rounded" style={{ background: i === 0 ? '#94a3b8' : '#1f1f1b', opacity: 0.85, height: '4px', top: i === 0 ? '1px' : '7px', left: v >= 0 ? '50%' : 50 - (Math.abs(v) / sMax) * 50 + '%', width: (Math.abs(v) / sMax) * 50 + '%' }} />)}
+                  </div>
+                </div>
+              ))}
+            </div>
+            <div className="text-[10px] text-slate-400 mt-2"><span className="inline-block w-2 h-2 bg-slate-400 rounded-sm mr-1" />−20% <span className="inline-block w-2 h-2 bg-blue-700 rounded-sm mx-1 ml-3" />+20%</div>
+          </div>
+        </div>
+      </section>
+    </div>
+  );
+}
+
+/* ============================== LOG EVENTI & TOAST ============================== */
+function EventLog() {
+  const { S } = useApp();
+  const col = { merchant: 'bg-blue-600', consumer: 'bg-emerald-500', system: 'bg-slate-400' };
+  return (
+    <aside className="w-full lg:w-72 shrink-0">
+      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 lg:sticky lg:top-20">
+        <div className="flex items-center gap-2 font-bold text-slate-900 mb-1"><Icon n="zap" c="text-amber-500" s={16} />Stato condiviso · live</div>
+        <div className="text-[11px] text-slate-500 mb-3">Ogni azione in una vista aggiorna l’altra.</div>
+        <div className="grid grid-cols-3 gap-2 text-center mb-3">
+          <div className="bg-slate-50 rounded-lg p-2"><div className="font-extrabold text-slate-900">{S.campaigns.filter(campaignLive).length}</div><div className="text-[10px] text-slate-500">Promo live</div></div>
+          <div className="bg-slate-50 rounded-lg p-2"><div className="font-extrabold text-slate-900">{S.reservations.filter((r) => r.status === 'active').length}</div><div className="text-[10px] text-slate-500">QR attivi</div></div>
+          <div className="bg-slate-50 rounded-lg p-2"><div className="font-extrabold text-slate-900">{eur(S.user.saved)}</div><div className="text-[10px] text-slate-500">Risparmi Giulia</div></div>
+        </div>
+        <div className="space-y-2 max-h-[420px] overflow-y-auto noscroll">
+          {S.events.map((e) => (
+            <div key={e.id} className="flex gap-2 text-xs anim-fade"><span className={'w-1.5 rounded-full shrink-0 ' + col[e.who]} /><div><div className="text-slate-800">{e.text}</div><div className="text-[10px] text-slate-400">{e.t}</div></div></div>
+          ))}
+        </div>
+      </div>
+    </aside>
+  );
+}
+function Toasts() {
+  const { S } = useApp();
+  const col = { merchant: 'border-blue-600', consumer: 'border-emerald-500', system: 'border-slate-400' };
+  const lab = { merchant: 'Merchant', consumer: 'Consumer', system: 'Sistema' };
+  return (
+    <div className="fixed top-16 right-3 z-[100] space-y-2 w-72 pointer-events-none">
+      {S.toasts.map((t) => (
+        <div key={t.id} className={'bg-white rounded-xl shadow-xl border-l-4 p-3 anim-toast ' + col[t.who]}>
+          <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">{lab[t.who]}</div>
+          <div className="text-sm text-slate-800">{t.text}</div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/* ============================== PERCORSO CLIENTE AL RISTORANTE ============================== */
+function JourneyPanel() {
+  const { S, A } = useApp();
+  const list = S.reservations.filter((r) => r.merchantId === 'mario' && r.booking);
+  const res = list[list.length - 1];
+  const stage = !res ? 0 : res.status === 'redeemed' ? 4 : res.shown ? 3 : res.booking.seated ? 2 : 1;
+  const steps = [
+    { t: 'Prenotazione dall’app', who: 'Giulia · DRW', ic: 'phone', d: 'Prenota 2 coperti, oggi alle 20:30, con lo sconto istantaneo. Si genera il QR; AppPosD e SmartPosD ricevono la notifica del tavolo.', btn: 'Giulia prenota il tavolo', act: () => A.journeyBook() },
+    { t: 'Arrivo e cena', who: 'Ristorante', ic: 'users', d: 'Giulia arriva e cena. Il merchant segna il tavolo come occupato dalla notifica.', btn: 'Segna cliente al tavolo', act: () => A.markSeated(res.id) },
+    { t: 'Fine pasto: QR in app', who: 'Giulia · DRW', ic: 'qr', d: 'Chiesto il conto, Giulia apre DRW ed esibisce il QR “Sconto Istantaneo Attivo”.', btn: 'Giulia mostra il QR', act: () => A.requestQr(res.id) },
+    { t: 'Burn su SmartPosD', who: 'Cameriere · SmartPosD', ic: 'card', d: 'Il cameriere scansiona il QR con l’app integrata: lo sconto è applicato subito al conto. Conferma “Brucia QR e incassa” sul terminale per generare la ricevuta.', btn: 'Scansiona il QR sullo SmartPosD', act: () => A.requestPos(res.id) },
+  ];
+  return (
+    <section className="mb-6 bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+        <div><h2 className="text-xl font-extrabold text-slate-900">Simulazione UX · Cena al ristorante</h2><p className="text-sm text-slate-500">Ogni pulsante agisce sullo stato reale: guarda le due app qui sotto aggiornarsi.</p></div>
+        {stage === 4 && <button onClick={() => A.journeyBook()} className="px-4 py-2 rounded-xl bg-slate-900 text-white text-sm font-bold flex items-center gap-2"><Icon n="rotate" s={14} />Nuova simulazione</button>}
+      </div>
+      <div className="grid md:grid-cols-4 gap-3">
+        {steps.map((st, i) => {
+          const done = stage > i; const cur = stage === i;
+          return (
+            <div key={i} className={'rounded-xl border-2 p-3 flex flex-col ' + (done ? 'border-emerald-300 bg-emerald-50' : cur ? 'border-blue-600 bg-blue-50 shadow-md' : 'border-slate-200 opacity-70')}>
+              <div className="flex items-center gap-2 mb-1"><span className={'w-6 h-6 rounded-full text-xs font-bold flex items-center justify-center ' + (done ? 'bg-emerald-500 text-white' : cur ? 'bg-blue-600 text-white' : 'bg-slate-200 text-slate-500')}>{done ? <Icon n="check" s={12} stroke={3} /> : i + 1}</span><Icon n={st.ic} s={16} c="text-slate-500" /><span className="text-[11px] text-slate-500">{st.who}</span></div>
+              <div className="font-bold text-sm text-slate-900">{st.t}</div>
+              <div className="text-xs text-slate-600 mt-1 flex-1">{st.d}</div>
+              <button disabled={!cur} onClick={st.act} className={'mt-3 py-2 rounded-lg text-xs font-bold ' + (cur ? 'bg-blue-700 text-white' : 'bg-slate-100 text-slate-400')}>{done ? 'Fatto' : st.btn}</button>
+            </div>
+          );
+        })}
+      </div>
+      {stage === 4 && (
+        <div className="mt-4 rounded-xl bg-emerald-50 border border-emerald-200 p-3 text-sm text-emerald-900 anim-pop"><b>Sconto Applicato al Conto.</b> Conto {eur(res.amount)} → sconto −{eur(res.benefit)} → pagato {eur(res.amount - res.benefit)}. Ricevuta sullo SmartPosD e nello storico del Wallet di Giulia.</div>
+      )}
+    </section>
+  );
+}
+
+/* ============================== APP ROOT ============================== */
+function App() {
+  const [S, setS] = useState(seedState);
+  const [view, setView] = useState(() => { const h = (location.hash || '').slice(1); return ['merchant', 'consumer', 'split', 'journey', 'exec'].includes(h) ? h : 'split'; });
+  const [hint, setHint] = useState(true);
+  const Sref = useRef(S); Sref.current = S;
+
+  const toast = (text, who = 'system') => {
+    const id = uid();
+    setS((p) => ({ ...p, toasts: [...p.toasts, { id, text, who }] }));
+    setTimeout(() => setS((p) => ({ ...p, toasts: p.toasts.filter((x) => x.id !== id) })), 4200);
+  };
+  const log = (text, who = 'system') => setS((p) => ({ ...p, events: [{ id: uid(), t: nowT(), text, who }, ...p.events].slice(0, 40) }));
+  const say = (text, who) => { toast(text, who); log(text, who); };
+
+  const A = {
+    toast,
+    setPlan: (plan) => { const prev = Sref.current.plan; setS((p) => ({ ...p, plan })); const P = PLANS[plan]; say(`Da Mario passa al Piano ${P.name} (${eur0(P.price)}/mese): ${P.quota} campagne/anno, banda di comunicazione ${P.bandLabel} ×${P.band}`, 'merchant'); },
+    updateShop: (patch) => setS((p) => ({ ...p, shop: { ...p.shop, ...patch } })),
+    publishCampaign: (c) => { setS((p) => ({ ...p, campaigns: [...p.campaigns, c] })); say(`Campagna pubblicata su DRW: “${c.title}” (budget ${eur0(c.budget)})`, 'merchant'); },
+    setCampaignStatus: (id, status) => { setS((p) => ({ ...p, campaigns: p.campaigns.map((c) => (c.id === id ? { ...c, status } : c)) })); log(`Campagna ${status === 'closed' ? 'terminata' : status === 'paused' ? 'messa in pausa' : 'riattivata'}: sparisce/ritorna nel feed di Giulia`, 'merchant'); },
+    openOnboarding: () => { setS((p) => ({ ...p, flags: { ...p.flags, onboardingOpen: true } })); setView((v) => (v === 'merchant' || v === 'exec' ? 'consumer' : v)); log('QR di onboarding inquadrato da Giulia', 'consumer'); },
+    closeOnboarding: () => setS((p) => ({ ...p, flags: { ...p.flags, onboardingOpen: false } })),
+    register: (method, consent) => {
+      setS((p) => ({ ...p, flags: { ...p.flags, onboardingOpen: false }, kpi: { ...p.kpi, engaged: p.kpi.engaged + 1 }, user: { ...p.user, registered: true, method, consent, cards: [{ id: 'k1', label: method === 'Apple Pay' ? 'Visa •••• 4417 (Apple Pay)' : 'Visa •••• 4417' }, { id: 'k2', label: 'Mastercard •••• 0921' }] } }));
+      say(`Giulia si è registrata con ${method} (consenso marketing: ${consent ? 'sì' : 'no'}). +1 cliente ingaggiato per Da Mario`, 'consumer');
+    },
+    logout: () => { setS((p) => ({ ...p, user: { ...p.user, registered: false, cards: [], method: '' } })); log('Giulia è uscita da DRW (demo)', 'consumer'); },
+    reserve: (m, o, cardId, booking) => {
+      const cur = Sref.current; const card = cur.user.cards.find((c) => c.id === cardId) || cur.user.cards[0];
+      const table = booking ? 'Tavolo ' + (3 + Math.floor(Math.random() * 12)) : null;
+      const r = { id: 'r-' + uid(), merchantId: m.id, merchantName: m.name, offerId: o.id, campaignId: o.campaignId || null, offerTitle: o.title, type: o.type, pct: o.pct, freeValue: o.freeValue || 0, cardLabel: card.label, code: genCode(), status: 'active', amount: 0, benefit: 0, mode: 'discount', booking: booking ? { ...booking, table, seated: false } : null, shown: false };
+      setS((p) => ({ ...p, reservations: [...p.reservations, r] }));
+      if (booking) {
+        say(`Giulia ha prenotato ${table} da ${m.name}: ${booking.covers} coperti, ${booking.day} ${booking.time} · sconto istantaneo “${o.title}” attivo. QR ${r.code} generato`, 'consumer');
+        if (m.id === 'mario') {
+          const bid = uid();
+          setS((p) => ({ ...p, banner: { id: bid, title: 'Nuova prenotazione · ' + table, text: `Giulia R. · ${booking.covers} coperti · ${booking.day} ${booking.time} · ${o.title}` } }));
+          setTimeout(() => setS((p) => (p.banner && p.banner.id === bid ? { ...p, banner: null } : p)), 6000);
+          say(`Notifica su AppPosD e SmartPosD: ${table} prenotato da Giulia R. (${booking.covers} coperti, ${booking.day} ${booking.time})`, 'merchant');
+        }
+      } else say(`Giulia ha attivato lo sconto istantaneo “${o.title}” da ${m.name}. QR ${r.code} generato`, 'consumer');
+      return r.id;
+    },
+    markSeated: (id) => {
+      setS((p) => ({ ...p, reservations: p.reservations.map((r) => (r.id === id ? { ...r, booking: { ...r.booking, seated: true } } : r)) }));
+      say('Cliente arrivato: tavolo segnato come occupato su AppPosD e SmartPosD', 'merchant');
+    },
+    requestQr: (id) => {
+      setS((p) => ({ ...p, reservations: p.reservations.map((r) => (r.id === id ? { ...r, shown: true } : r)), flags: { ...p.flags, qrRequest: { resId: id, n: uid() } } }));
+      setView((v) => (v === 'merchant' || v === 'exec' ? 'journey' : v));
+      log('Fine pasto: Giulia apre DRW ed esibisce il QR “Sconto Istantaneo Attivo”', 'consumer');
+    },
+    clearQrRequest: () => setS((p) => ({ ...p, flags: { ...p.flags, qrRequest: null } })),
+    requestPos: (id) => {
+      setS((p) => ({ ...p, flags: { ...p.flags, posRequest: { resId: id, n: uid() } } }));
+      setView((v) => (v === 'consumer' || v === 'exec' ? 'journey' : v));
+      log('SmartPosD: QR del cliente caricato per il burn', 'merchant');
+    },
+    clearPosRequest: () => setS((p) => ({ ...p, flags: { ...p.flags, posRequest: null } })),
+    journeyBook: () => {
+      const go = () => {
+        const c = Sref.current; const m = getMerchants(c)[0]; const o = m.offers[0];
+        if (!o) { toast('Nessuno sconto attivo da prenotare: pubblica o riattiva una campagna.', 'system'); return; }
+        A.reserve(m, o, c.user.cards[0].id, { covers: 2, day: 'Oggi', time: '20:30' });
+      };
+      if (!Sref.current.user.registered) { A.register('Apple Pay', true); setTimeout(go, 200); } else go();
+    },
+    validateCode: (raw, amountStr) => {
+      const cur = Sref.current;
+      const amount = parseFloat(String(amountStr).replace(',', '.'));
+      if (!raw.trim()) return { ok: false, msg: 'Inserisci o simula la scansione di un codice QR.' };
+      if (!(amount > 0)) return { ok: false, msg: 'Inserisci un importo scontrino valido.' };
+      const r = cur.reservations.find((x) => normCode(x.code) === normCode(raw));
+      if (!r) return { ok: false, msg: 'QR non riconosciuto da Dojo Rewards.' };
+      if (r.merchantId !== 'mario') return { ok: false, msg: `QR emesso per ${r.merchantName}: non valido presso questo esercente.` };
+      if (r.status === 'redeemed') return { ok: false, msg: 'QR già riscattato: ogni codice è monouso.' };
+      const c = cur.campaigns.find((x) => x.id === r.campaignId);
+      if (!c || c.status === 'closed') return { ok: false, msg: 'La campagna associata a questo QR è terminata.' };
+      if (c.status === 'paused') return { ok: false, msg: 'La campagna associata a questo QR è in pausa.' };
+      const remaining = r2(c.budget - c.spent);
+      if (remaining <= 0) return { ok: false, msg: 'Budget della campagna esaurito.' };
+      if (new Date(c.expires + 'T23:59:59') < new Date()) return { ok: false, msg: 'La campagna è scaduta.' };
+      const mode = 'discount';
+      const label = c.type === 'sconto' ? `Sconto istantaneo −${c.pct}%` : c.type === 'saldi' ? `Sconto saldi −${c.pct}%` : 'Omaggio';
+      const raw0 = c.type === 'omaggio' ? c.freeValue : r2((amount * c.pct) / 100);
+      const benefit = r2(Math.min(raw0, remaining, amount));
+      const charge = r2(amount - benefit);
+      return { ok: true, calc: { resId: r.id, campId: c.id, amount, benefit, charge, mode, label, offerTitle: r.offerTitle, cardLabel: r.cardLabel, tx: 'CNP-' + Math.floor(10000 + Math.random() * 89999), auth: String(Math.floor(100000 + Math.random() * 899999)) } };
+    },
+    commitRedeem: (k) => {
+      setS((p) => ({
+        ...p,
+        reservations: p.reservations.map((r) => (r.id === k.resId ? { ...r, status: 'redeemed', amount: k.amount, benefit: k.benefit, mode: k.mode } : r)),
+        campaigns: p.campaigns.map((c) => (c.id === k.campId ? { ...c, spent: r2(c.spent + k.benefit), redemptions: c.redemptions + 1 } : c)),
+        kpi: { ...p.kpi, txs: p.kpi.txs + 1, cashback: r2(p.kpi.cashback + k.benefit), revenue: r2(p.kpi.revenue + k.amount) },
+        user: { ...p.user, saved: r2(p.user.saved + k.benefit) },
+      }));
+      say(`SmartPosD: QR bruciato · ${k.label} applicato al conto (${eur(k.amount)} → ${eur(k.charge)}) · CNP ${k.tx} approvata`, 'merchant');
+      setTimeout(() => say(`Sconto Applicato al Conto: Giulia ha risparmiato ${eur(k.benefit)} e ha pagato ${eur(k.charge)}. Ricevuta disponibile`, 'consumer'), 350);
+    },
+    reset: () => { setS(seedState()); },
+  };
+
+  const navBtn = (k, label, ic) => (
+    <button key={k} onClick={() => setView(k)} className={'px-3 py-2 rounded-lg text-sm font-semibold flex items-center gap-2 whitespace-nowrap ' + (view === k ? 'bg-white text-slate-900 shadow' : 'text-slate-300 hover:bg-white/10')}><Icon n={ic} s={16} />{label}</button>
+  );
+  return (
+    <Ctx.Provider value={{ S, A }}>
+      <div className="min-h-screen">
+        <header className="sticky top-0 z-50 bg-gradient-to-r from-[#161614] to-[#34342b] text-white shadow-lg">
+          <div className="max-w-[1500px] mx-auto px-4 py-3 flex flex-wrap items-center gap-3">
+            <div className="flex items-center gap-3 mr-2"><span className="font-black tracking-[0.2em] text-2xl leading-none">DOJO</span><div className="border-l border-white/20 pl-3"><div className="font-extrabold leading-tight">Rewards</div><div className="text-[10px] text-white/60 uppercase tracking-wider">Concept demo · non prodotto ufficiale</div></div></div>
+            <nav className="flex gap-1 bg-white/10 rounded-xl p-1 overflow-x-auto noscroll">
+              {navBtn('merchant', 'Merchant · Dojo Business', 'store')}
+              {navBtn('consumer', 'Consumer · DRW', 'phone')}
+              {navBtn('split', 'Affiancate', 'columns')}
+              {navBtn('journey', 'Percorso al ristorante', 'play')}
+              {navBtn('exec', 'Executive', 'chart')}
+            </nav>
+            <button onClick={A.reset} className="ml-auto px-3 py-2 rounded-lg text-sm font-semibold bg-white/10 hover:bg-white/20 flex items-center gap-2"><Icon n="rotate" s={14} />Reset demo</button>
+          </div>
+        </header>
+        <Toasts />
+        <main className="max-w-[1500px] mx-auto px-4 py-5">
+          {hint && view !== 'exec' && (
+            <div className="mb-5 rounded-2xl bg-white border border-indigo-200 p-4 shadow-sm flex gap-3">
+              <Icon n="sparkles" c="text-indigo-600 shrink-0 mt-0.5" />
+              <div className="text-sm text-slate-700 flex-1"><b>Percorso demo consigliato:</b> apri <i>Percorso al ristorante</i> e premi i 4 passi (prenotazione → arrivo e cena → QR in app → burn su SmartPosD) oppure fai tu stesso: 1) Giulia si registra dal QR · 2) prenota un tavolo da Da Mario scegliendo il −10% · 3) la notifica arriva su AppPosD e SmartPosD · 4) a fine pasto brucia il QR sul terminale · 5) prova i piani Base/Pro/Ultra dalla Dashboard · 6) chiudi con la vista Executive e la sensibilità.</div>
+              <button onClick={() => setHint(false)} className="text-slate-400"><Icon n="x" s={16} /></button>
+            </div>
+          )}
+          {view === 'exec' ? <ExecView /> : (
+            <>
+              {view === 'journey' && <JourneyPanel />}
+              <div className="flex flex-col lg:flex-row gap-6 items-start">
+                <div className={'flex-1 w-full grid gap-8 ' + (view === 'split' || view === 'journey' ? 'xl:grid-cols-2' : 'grid-cols-1')}>
+                  {(view === 'merchant' || view === 'split' || view === 'journey') && <MerchantApp />}
+                  {(view === 'consumer' || view === 'split' || view === 'journey') && <ConsumerApp />}
+                </div>
+                <EventLog />
+              </div>
+            </>
+          )}
+        </main>
+      </div>
+    </Ctx.Provider>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+</script>
+</body>
+</html>
